@@ -15,17 +15,20 @@ async function wipe(root, name = LIBRARY) {
   }
 }
 
+// 2nd: a .RES unpacks into its own folder (png/<res>/, spr/<res>/), so folders nest.
+async function folderFor(library, folders, path) {
+  let directory = folders.get(path);
+  if (directory) return directory;
+  const slash = path.lastIndexOf('/');
+  const parent = slash >= 0 ? await folderFor(library, folders, path.slice(0, slash)) : library;
+  directory = await parent.getDirectoryHandle(path.slice(slash + 1), { create: true });
+  folders.set(path, directory);
+  return directory;
+}
+
 async function writeFile(library, folders, name, bytes) {
   const slash = name.lastIndexOf('/');
-  let directory = library;
-  if (slash >= 0) {
-    const folder = name.slice(0, slash);
-    directory = folders.get(folder);
-    if (!directory) {
-      directory = await library.getDirectoryHandle(folder, { create: true });
-      folders.set(folder, directory);
-    }
-  }
+  const directory = slash >= 0 ? await folderFor(library, folders, name.slice(0, slash)) : library;
   const handle = await directory.getFileHandle(name.slice(slash + 1), { create: true });
   const access = await handle.createSyncAccessHandle();
   try {

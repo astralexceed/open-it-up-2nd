@@ -23,7 +23,7 @@ This version is in development. There are no releases yet.
 |---|---|
 | macOS (Apple Silicon) | In development and testing |
 | Windows | Not tested yet |
-| Web | Not finished |
+| Web | In development and testing |
 
 To compile it yourself, see [BUILDING.md](BUILDING.md).
 
@@ -38,7 +38,7 @@ The disc of the 2nd has its music first and its data in a second session. Make t
 
 ### Web version
 
-The web version is still in development (see [Status](#status)). Like the 1st, it **needs a web server**. If you double-click `piu.html`, the browser opens it as a local file and blocks the storage the game needs, so it will not load.
+Like the 1st, the web version **needs a web server**. If you double-click `piu.html`, the browser opens it as a local file and blocks the storage the game needs, so it will not load.
 
 1. Unzip `OpenItUP2nd-Web.zip` into its own folder.
 2. Open a terminal in that folder and start a local server ([Python](https://www.python.org/downloads/) required; on Windows, use `py` if `python3` is not found):

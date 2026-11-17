@@ -25,7 +25,7 @@ sh run-web.sh
 
 The script builds the game and starts a local server. Leave it running and open <http://localhost:8000/piu.html>. Press `Ctrl+C` to stop it.
 
-The web version of the 2nd is not finished: it builds, but its page still needs work. To distribute it, you need these six files from `build-web/`:
+To distribute it, you need these six files from `build-web/`:
 
 - `piu.html`, `piu.js`, `piu.wasm`
 - `piu_extract.js`, `piu_extract.wasm`, `extract_worker.js`

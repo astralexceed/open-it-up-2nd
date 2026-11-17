@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- The web launcher, and the flow of the game in the browser: files, audio, keyboard and screens. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -107,10 +108,13 @@
   const $ = id => document.getElementById(id);
   const canvas = $("canvas"), menu = $("menu"), audio = $("audio");
 
-  const SONG_TRACKS = { ignition: 1, hypnosis: 2, eternal: 3, passion: 4, cat: 5, formlife: 6, rapkyo: 7, dol: 8,
-    funky: 9, youwanna: 10, badblood: 11, nova2: 12, iwantyou: 13, dontknow: 14, cause: 15,
-    mix1: 16, mix2: 17, mix3: 18, mix4: 19 };
-  const TRACK_OFFSET = 5;
+  // TRACK lines of the 2nd's STAGE.CFG: the .RES of each BGA and its CD_ID.
+  const SONG_TRACKS = { ignition: 1, hypnosis: 2, tyk01001: 3, no: 4, koul: 5, last: 6, yh0303: 7, rewind: 8,
+    funky: 9, iyah: 10, hot1: 11, ses: 12, gunmo: 13, rapkyo: 14, tyk02001: 15, yh0101: 16, nova2: 17,
+    fever: 18, hansband: 19, click_b: 20, tellme: 21, tyk03001: 22 };
+  // 2nd STAGE.CFG: OFFSET 5 is the CD track of CD_ID 1, so a song plays CD_ID + 4
+  // (the same number the charts carry at 0x110).
+  const TRACK_OFFSET = 4;
   const KEY_COIN_1 = 10, KEY_COIN_2 = 11, KEY_TEST = 12, KEY_SERVICE = 13, KEY_CLEAR = 14;
   let keysText = "", keyActions = new Map(), inKeyMap = false;
   let inCalibration = false, calibrationBeating = false, audioOffset = 0;
@@ -120,6 +124,8 @@
   const encoder = new TextEncoder();
   const held = new Set();
   let gl = null, playing = false, hasAudio = false, extracting = false, libraryMarker = null;
+  // 2nd: the dancer of REMIX, loaded once per page with the first attract loop.
+  let dancerTried = false, dancerReady = false;
   let audioContext = null, soundsReady = false;
   const sfxBuffers = [], sfxVoices = [];
 
@@ -273,7 +279,17 @@
   async function readBytes(file) { return new Uint8Array(await file.arrayBuffer()); }
 
   async function provideTexture(key) {
-    const file = files.get("png:" + key);
+    // 2nd: a texture already loaded with the same name is reused. PIU.DAT's 35 (hfont1,
+    // hfont2 and the 33 of PIU.MTL) stay loaded from power-on, so a .RES texture with one
+    // of those names is never read: START's "arrow05.tga" and GAMEVIEW's "f.tga" are PIU.DAT's.
+    const slash = key.indexOf("/");
+    const file = (slash >= 0 && files.get("png:" + key.slice(slash + 1))) || files.get("png:" + key);
+    if (!file && key === "white") {
+      // The 2nd's PIU.DAT has no WHITE.PTX; one white pixel stands in for it.
+      withString(key, p => Module._piu_begin_texture(p, 1, 1));
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+      return;
+    }
     if (!file) { withString(key, p => Module._piu_missing_texture(p)); return; }
     const bitmap = await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
     withString(key, p => Module._piu_begin_texture(p, bitmap.width, bitmap.height));
@@ -302,12 +318,24 @@
     for await (const [name, handle] of library.entries()) {
       if (handle.kind === "file") {
         if (name === "stage.cfg") files.set("cfg:stage", await handle.getFile());
+        else if (name === "piu.mtl") files.set("cfg:mtl", await handle.getFile());
         continue;
       }
-      for await (const [, entry] of handle.entries()) {
+      for await (const [entryName, entry] of handle.entries()) {
+        if (entry.kind === "directory") {
+          // 2nd: png/<res>/ and spr/<res>/ hold what each .RES carries, as "<res>/<stem>".
+          if (!FOLDER_KEYS[name]) continue;
+          const res = entryName.toLowerCase();
+          for await (const [, inner] of entry.entries()) {
+            if (inner.kind === "file") files.set(FOLDER_KEYS[name] + res + "/" + baseName(inner.name), await inner.getFile());
+          }
+          continue;
+        }
         const file = await entry.getFile();
         const stem = baseName(file.name);
         if (name === "charts") charts.set(stem, { source: stem + ".stf", file });
+        // 2nd: the dancer's files by their whole name (rage.3dm and rage.con share a stem).
+        else if (name === "dancer") files.set("dancer:" + file.name.toLowerCase(), file);
         else if (FOLDER_KEYS[name]) files.set(FOLDER_KEYS[name] + stem, file);
       }
     }
@@ -473,6 +501,7 @@
       setStatus("incomplete", true);
       return;
     }
+    await loadDancer();
     await provideAssets();
     Module._piu_attract_begin(performance.now());
     inAttract = true;
@@ -480,8 +509,38 @@
     document.activeElement?.blur?.();
   }
 
+  // 2nd: the dancer of REMIX. Loaded at power-on, since every chart's stage cues move its
+  // camera. Without its files REMIX simply has no background.
+  async function loadDancer() {
+    if (dancerTried) return;
+    dancerTried = true;
+    const names = ["rage.3dm", "rage.con", "nonstop.cam"];
+    for (let n = 0; n < 40; n++) {
+      for (const extension of [".mcf", ".ski"]) names.push("b" + String(n).padStart(2, "0") + extension);
+    }
+    for (const name of ["rage.3dm", "rage.con", "nonstop.cam"]) {
+      if (!files.has("dancer:" + name)) { console.warn(`Dancer not available: dancer/${name} is missing.`); return; }
+    }
+    const give = async (name, file) => {
+      const bytes = await readBytes(file);
+      withString(name, k => withBytes(bytes, (p, n) => Module._piu_dancer_file(k, p, n)));
+    };
+    for (const name of names) {
+      const file = files.get("dancer:" + name);
+      if (file) await give(name, file);
+    }
+    const mtl = files.get("cfg:mtl");
+    if (mtl) await give("piu.mtl", mtl);
+    dancerReady = Module._piu_dancer_load() === 1;
+    if (!dancerReady) console.warn("Dancer not available: its files could not be read.");
+  }
+
   async function prepareFlow() {
-    const cfg = files.get("cfg:stage"), names = ["mode", "music", "cdsel", "help"].map(n => files.get("bga:" + n));
+    // 2nd: md_sel1 under the md_sel2 of the LANGUAGE setting (0 KOREA, 1 ENGLISH,
+    // 2 CHINA, anything else KOREA).
+    const language = Module._piu_settings_get(8);
+    const overlay = language === 1 ? "md_sel2e" : language === 2 ? "md_sel2c" : "md_sel2k";
+    const cfg = files.get("cfg:stage"), names = ["md_sel1", overlay, "cdsel", "help"].map(n => files.get("bga:" + n));
     if (!cfg || names.some(f => !f)) return false;
     const [c, m, u, d, h] = await Promise.all([cfg, ...names].map(readBytes));
     return !!withBytes(c, (a, an) => withBytes(m, (b, bn) => withBytes(u, (e, en) => withBytes(d, (g, gn) =>
@@ -498,9 +557,8 @@
 
   function startCredit(players) {
     Module._piu_flow_new_credit(players);
-    // SHOW HELP is compared with the machine difficulty.
-    const help = Module._piu_settings_get(3), difficulty = Module._piu_settings_get(1);
-    if (help === 0 || (help === 1 && difficulty === 0) || (help === 2 && difficulty <= 1)) {
+    // 2nd: SHOW HELP is a plain OFF/ON byte, ON after the EEPROM reset.
+    if (Module._piu_settings_get(3) !== 0) {
       flow = "help";
       Module._piu_help_begin(performance.now());
       playTrack(HELP_TRACK);
@@ -525,7 +583,10 @@
         Module._piu_select_request_title();
         await provideAssets();
         if (flow === "select") Module._piu_select_title_ready();
-      } else if (event === 6) playSelected();
+      } else if (event === 6) {
+        playSelected();
+        return;
+      }
     }
   }
 
@@ -534,11 +595,14 @@
     const chartName = baseName(Module.UTF8ToString(Module._piu_select_text(0)));
     const bgaName = baseName(Module.UTF8ToString(Module._piu_select_text(1)));
     const chart = chartByName(chartName);
-    const cd = Module._piu_select_cd(), offset = Module._piu_select_cd_offset(), mode = Module._piu_select_mode();
-    const players = Module._piu_select_players(), level = Module._piu_select_level(), stage = Module._piu_flow_stage();
-    const flag = mode === 2 ? 4 : mode === 3 ? 0x800 : mode === 4 ? 0x400 : 0;
+    const players = Module._piu_select_play_players(), level = Module._piu_select_level(), stage = Module._piu_flow_stage();
+    // The mode's flag joins the option word (REMIXDB is Double and REMIX at once; EVENT
+    // takes the flag of the list it chose from).
+    const flag = Module._piu_select_flag();
     const p1 = Module._piu_select_word(0), p2 = Module._piu_select_word(1) | flag | players;
     Module._piu_select_end();
+    // The CLEAR CONDITION counters go to the EEPROM as soon as they move.
+    saveSettings();
     const isRemix = /^remix/.test(bgaName), isBattle = /^bat/.test(bgaName);
     const bgaFile = isRemix || isBattle ? null : files.get("bga:" + bgaName);
     if (!chart || (!bgaFile && !isRemix && !isBattle)) { backToAttract(); return; }
@@ -549,20 +613,22 @@
     const ok = withBytes(chartBytes, (c, cn) => withBytes(bgaBytes, (b, bn) =>
       withBytes(gameviewBytes, (g, gn) => Module._piu_prepare(c, cn, b, bn, g, gn))));
     if (!ok) { backToAttract(); return; }
+    // 2nd: REMIX (0x800) draws the dancer instead of a BGA.
     let useFlight = 0;
-    if (isRemix && files.has("scene:scene")) {
-      const scene = await readBytes(files.get("scene:scene"));
-      useFlight = withBytes(scene, (p, n) => Module._piu_load_flight(p, n)) ? 1 : 0;
+    if ((flag & 0x800) !== 0 && dancerReady) {
+      withString(chartName, p => Module._piu_dancer_song(p));
+      useFlight = 1;
     }
     await provideAssets();
     if (flow !== "game") return;
-    const hasSound = await playTrack(cd + offset);
+    // 2nd: the chart names its own CD track.
+    const hasSound = await playTrack(Module._piu_chart_track());
     hasAudio = hasSound;
     const machine = Module._piu_settings_get(1);
     const chartMargin = withString(chart.source, p => Module._piu_chart_margin(p));
     const margin = machine === 0 ? 0 : Math.min(5, chartMargin + (machine === 2 ? 1 : 0));
     lastStage = stage;
-    const doublePlay = mode === 2 ? 1 : 0, rightOnly = players === 2 && !doublePlay ? 1 : 0;
+    const doublePlay = (flag & 4) !== 0 ? 1 : 0, rightOnly = players === 2 && !doublePlay ? 1 : 0;
     if (Module._piu_begin(p1, p2, margin, doublePlay, stage, level, useFlight, Date.now() >>> 0, 0, rightOnly, performance.now(), hasSound ? audio.currentTime * 1000 : 0)) {
       playing = true;
     } else {
@@ -643,23 +709,35 @@
   // The credit being played: null, "help", "select" or "game".
   let flow = null;
   const HELP_TRACK = 3;
-  // The first ten songs of the EASY table in stage.cfg, in order.
-  const DEMO_SONGS = [["finkl_2", 3], ["ff_ez_2", 6], ["rap_2", 7], ["tiger_2", 13], ["tiger_2", 13],
-    ["yj_ez_2", 4], ["dol_ez_2", 8], ["no_ez_2", 12], ["molla_2", 14], ["eu_2", 15]];
-  const INTRO_TRACK = 2;
+  // Demo i is song i % 4 of stage i / 4 in SINGLE, its "_2" chart. The ten that the
+  // counter (0-9) reaches, from the 2nd's STAGE.CFG.
+  const DEMO_SONGS = [["luv_ez_2", 12], ["tm_ez_2", 21], ["sil_ez_2", 4], ["rap_2", 14], ["crs_ez_2", 3],
+    ["ho_ez_2", 19], ["rw_ez_2", 8], ["git_ez_2", 11], ["sa_ez_2", 22], ["jpd_ez_2", 18]];
+  const INTRO_TRACK = 1;
   const STORAGE_KEY = "open-it-up-2nd-settings";
   const TRACK_NAME = n => "wav:track" + String(n).padStart(2, "0");
 
   // Per-browser stand-in for the machine's EEPROM.
+  // 2nd: 12 values (MachineSettings::values order). Older saves carry only the first 6;
+  // the rest keep their factory values, and anything out of range resets them all.
   function restoreSettings() {
     try {
       const v = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (Array.isArray(v) && v.length === 6) Module._piu_settings_load(...v.map(Number));
+      if (!Array.isArray(v) || v.length < 6) return;
+      const values = v.slice(0, Module._piu_settings_count()).map(Number);
+      const pointer = Module._piu_alloc(values.length * 4);
+      try {
+        const view = new DataView(Module.HEAPU8.buffer);
+        values.forEach((value, i) => view.setInt32(pointer + i * 4, value | 0, true));
+        Module._piu_settings_load_values(pointer, values.length);
+      } finally { Module._piu_free(pointer); }
     } catch { /* Defaults apply. */ }
   }
   function saveSettings() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify([0, 1, 2, 3, 4, 5].map(i => Module._piu_settings_get(i)))); }
-    catch { /* Settings still work until the page closes. */ }
+    try {
+      const values = Array.from({ length: Module._piu_settings_count() }, (_, i) => Module._piu_settings_get(i));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(values));
+    } catch { /* Settings still work until the page closes. */ }
   }
   function applySettings() {
     Module._piu_coin_configure(Module._piu_settings_get(5), Module._piu_settings_get(0) === 1 ? 1 : 0);
