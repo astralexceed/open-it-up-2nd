@@ -15,19 +15,17 @@ Open It UP replicates the behavior of the original binary: game rules, timing, s
 - **100% AI-assisted.** This project was made entirely with the help of artificial intelligence. We aim to make the game available and preserve it, not to produce handcrafted work. Fixes are welcome.
 - **Preservation.** We support the preservation and rescue of abandonware. Arcade games depend on hardware that ages and disappears, and this is an attempt to keep this one playable.
 
-## Status
+## Download and play
 
-This version is in development. There are no releases yet.
+Download your version from the **Releases** section of this repository. None of them include game files.
 
-| Version | Status |
-|---|---|
-| macOS (Apple Silicon) | In development and testing |
-| Windows | Not tested yet |
-| Web | In development and testing |
+| Version | File | Status |
+|---|---|---|
+| Windows | `.exe` | New, in testing |
+| macOS (Apple Silicon) | `.zip` with the `.app` | Supported |
+| Web | `.zip` (needs a web server, see [below](#web-version)) | New, in testing |
 
-To compile it yourself, see [BUILDING.md](BUILDING.md).
-
-## What you need
+You will need these files from your own copy:
 
 | File | Purpose | Required? |
 |---|---|---|
@@ -35,6 +33,12 @@ To compile it yourself, see [BUILDING.md](BUILDING.md).
 | `piu10.u9` | Extra sound effects (grades, coins, menus and more). The 2nd uses the same ones as the 1st | No, but those effects will be missing |
 
 The disc of the 2nd has its music first and its data in a second session. Make the CHD with a recent `chdman` (for example, from `brew install rom-tools`), which keeps both sessions: `chdman createcd -i game.cue -o game.chd`.
+
+**Windows.** Put the `.exe` in its own folder and open it. The program is not signed, so Windows may block it: choose **More info > Run anyway**.
+
+**macOS.** Unzip the file, put the `.app` in its own folder and open it. It is not signed by Apple, so macOS will block it the first time: allow it in **System Settings > Privacy & Security > Open Anyway**.
+
+To modify the game or compile it yourself, see [BUILDING.md](BUILDING.md).
 
 ### Web version
 
@@ -53,13 +57,14 @@ Any other web server works too. To put it online, upload the contents of the `.z
 
 ### Updating and saved data
 
-Keep the `Data` folder next to the program so you don't have to extract again.
+Download the new version and replace the program. On Windows and macOS, keep the `Data` folder next to it so you don't have to extract again. On the web, reload the page with `Cmd+Shift+R` or `Ctrl+Shift+R`.
 
 | Version | Extracted files | Settings and controls |
 |---|---|---|
+| Web | That site's browsing data | That site's browsing data |
 | macOS and Windows | `Data` folder, next to the game | `Data/settings.json` |
 
-Extracted files take about 800 MB. If macOS or Windows cannot write next to the program, they use `~/Library/Application Support/Open It UP 2nd` or `%LOCALAPPDATA%\Open It UP 2nd`. The 1st and the 2nd keep their files apart.
+Extracted files take about 800 MB. On the web, clearing the site's data means extracting again. If macOS or Windows cannot write next to the program, they use `~/Library/Application Support/Open It UP 2nd` or `%LOCALAPPDATA%\Open It UP 2nd`. The 1st and the 2nd keep their files apart.
 
 ## How to play
 
@@ -129,11 +134,33 @@ At the end you get a grade: **S, A, B, C, D or F**. An S requires 98% and no Bad
 
 On the **list of two CDs** (Battle and Event), the upper corners choose a CD, and the lower corners move back or forward through the songs. Hold them to keep moving. You have 60 seconds.
 
-Some songs are hidden and appear as on the original machine, depending on your grades and on two counters the machine keeps. **CLEAR CONDITION** in the service menu resets those counters.
+### Hidden songs
 
-To play them all without earning them, turn on **Unlock hidden songs** in the launcher's **Additional settings**. It does not change the counters the machine keeps, so turning it off brings back the normal behavior.
+Some songs only appear once you earn them, as on the original machine. Two depend on your previous song. The rest depend on two counters that the machine keeps between games: the two numbers next to **CLEAR CONDITION** in the service menu, which go up to 200. Selecting CLEAR CONDITION resets them.
 
-Final Audition has its own option, **Final Audition (replaces Fighting Spirits)**. On the machine it only appears on stage 2 of the ↖ corner after an S or A on the third song of stage 1, and it takes the place of Fighting Spirits. With the option on, it is always there, and Fighting Spirits is not on that stage.
+**From your previous song**
+
+- **Final Audition.** On stage 2 of the ↖ corner, it takes the place of Fighting Spirits (the fourth CD) if on stage 1 you played the third CD and got an S or A.
+- **The seventh remix (`mix7`).** On stage 2 of Remix, the fourth CD only appears if you got an S on stage 1.
+
+**From the counters**
+
+The ↗ corner plays later stages of the SINGLE table. With the default STAGE NUMBER (4), its stages 1 to 4 are SINGLE's stages 4 to 7. With 5 they are stages 3 to 7, and with 3 they are 4, 5, and then 6 or 7 (7 if you played the third or fourth CD before).
+
+| Counter | Goes up by 1 when you go on to the next stage after… | Unlocks, when it reaches… |
+|---|---|---|
+| First | clearing the **first** CD of SINGLE's stage 4 with B or better, in the ↗ corner (stage 1 by default) | **30:** the fourth CD of SINGLE's stage 5 (↗ stage 2 by default) and the first CD of Double's extra stage |
+| Second | clearing the **fourth** CD of SINGLE's stage 5 with B or better, in the ↗ corner (stage 2 by default) | **20:** the fourth CD of SINGLE's stage 7 (↗ stage 4 by default) and the fourth CD of Double's extra stage |
+
+The second counter can only start once the first one reaches 30, because it needs a CD that the first one unlocks. Double's extra stage is the fourth one, earned with an S on stage 3.
+
+On the list of two CDs of Battle and the secret mode, the locked CDs of SINGLE's stages 5 and 7 stay hidden too, until the **first** counter reaches 30 and 20. The original machine checks the first counter for both. In Event mode every song is there.
+
+**Unlocking them in the launcher**
+
+To play them all without earning them, turn on **Unlock hidden songs** in the launcher's **Additional settings**. It does not change the counters the machine keeps, and they do not go up while it is on, so turning it off brings back the normal behavior.
+
+Final Audition has its own option, **Final Audition (replaces Fighting Spirits)**. With it on, Final Audition is always on stage 2 of the ↖ corner, and Fighting Spirits is not on that stage.
 
 ### Event mode
 
