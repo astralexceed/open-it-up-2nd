@@ -1,0 +1,203 @@
+# Open It UP: 2nd Reimplementation
+
+An open-source reimplementation of the **Pump It Up: The 2nd Dance Floor** engine, made to play the game on modern platforms without the original arcade hardware. It is the sequel to Open It UP: 1st Reimplementation and is built on the same engine.
+
+> This repository contains no game files. You need your own copy to play.
+
+> **Web version:** it only works from a web server. Double-clicking `piu.html` will not load the game. See [Web version](#web-version).
+
+## About
+
+Open It UP replicates the behavior of the original binary: game rules, timing, scoring, the life bar, screens, the service menu and game modes. The goal is to behave like the machine, not to reinterpret it. That is why the game runs at a fixed 60 frames per second, at any resolution you want.
+
+- **Open source.** All the code in this repository is under the [MIT](LICENSE) license. Anyone can study it, fix it or port it.
+- **BYOG: bring your own game.** The engine includes no images, music, charts or code from the original game. The launcher reads a backup of your own copy and extracts the files once, on your own computer. Nothing is uploaded anywhere.
+- **100% AI-assisted.** This project was made entirely with the help of artificial intelligence. We aim to make the game available and preserve it, not to produce handcrafted work. Fixes are welcome.
+- **Preservation.** We support the preservation and rescue of abandonware. Arcade games depend on hardware that ages and disappears, and this is an attempt to keep this one playable.
+
+## Status
+
+This version is in development. There are no releases yet.
+
+| Version | Status |
+|---|---|
+| macOS (Apple Silicon) | In development and testing |
+| Windows | Not tested yet |
+| Web | Not finished |
+
+To compile it yourself, see [BUILDING.md](BUILDING.md).
+
+## What you need
+
+| File | Purpose | Required? |
+|---|---|---|
+| The game's CHD (any file name) | BGAs, steps, sprites, the 3D dancer and music | Yes |
+| `piu10.u9` | Extra sound effects (grades, coins, menus and more). The 2nd uses the same ones as the 1st | No, but those effects will be missing |
+
+The disc of the 2nd has its music first and its data in a second session. Make the CHD with a recent `chdman` (for example, from `brew install rom-tools`), which keeps both sessions: `chdman createcd -i game.cue -o game.chd`.
+
+### Web version
+
+The web version is still in development (see [Status](#status)). Like the 1st, it **needs a web server**. If you double-click `piu.html`, the browser opens it as a local file and blocks the storage the game needs, so it will not load.
+
+1. Unzip `OpenItUP2nd-Web.zip` into its own folder.
+2. Open a terminal in that folder and start a local server ([Python](https://www.python.org/downloads/) required; on Windows, use `py` if `python3` is not found):
+
+   ```sh
+   python3 -m http.server 8000 --bind 127.0.0.1
+   ```
+
+3. Open <http://localhost:8000/piu.html> in a recent browser with WebGL 2 (Chrome, Edge, Firefox or Safari). Keep the terminal open while you play; `Ctrl+C` stops the server.
+
+Any other web server works too. To put it online, upload the contents of the `.zip` to a static host served over **HTTPS**. Never upload the game files: each visitor picks their own copy, and it is extracted in their browser.
+
+### Updating and saved data
+
+Keep the `Data` folder next to the program so you don't have to extract again.
+
+| Version | Extracted files | Settings and controls |
+|---|---|---|
+| macOS and Windows | `Data` folder, next to the game | `Data/settings.json` |
+
+Extracted files take about 800 MB. If macOS or Windows cannot write next to the program, they use `~/Library/Application Support/Open It UP 2nd` or `%LOCALAPPDATA%\Open It UP 2nd`. The 1st and the 2nd keep their files apart.
+
+## How to play
+
+1. In the launcher, choose the game's CHD (any file name) and, if you have it, `piu10.u9`. You only do this once.
+2. Adjust the aspect ratio, language and display mode, then press **Launch game**. Launching is like turning the machine on: it starts with no credits.
+3. Insert coins. By default, 5 coins are 1 credit, and each player pays one credit.
+4. Step on the **center** of your pad on the title screen.
+5. With SHOW HELP on, a short tutorial plays first. Step on the center to skip it.
+6. On the mode screen, step on a corner to choose and on **the same corner again** to confirm. You have 20 seconds.
+7. On the music screen, do the same with the four CDs. You have 20 seconds.
+8. Step on each arrow as it reaches the fixed arrows at the top.
+
+A second player can join on the mode or music screen by stepping on their center panel, if there is a credit (not in Double).
+
+### Controls
+
+These are the default keys, the same as in the 1st.
+
+| Panel | Player 1 | Player 2 |
+|---|---|---|
+| Up-left ↖ | `Q` | `U` |
+| Up-right ↗ | `E` | `O` |
+| Center ● | `S` | `K` |
+| Down-left ↙ | `Z` | `M` |
+| Down-right ↘ | `C` | `.` |
+
+| Action | Key |
+|---|---|
+| Insert coin | `5` or `6` |
+| Service menu: open and move | `F2` |
+| Service menu: select | `F3` |
+| Service menu: CLEAR button | `F4` |
+| Back to the launcher (turns the machine off), outside the service menu | `Esc` |
+| Close the game | `Cmd+Q` on macOS, `Alt+F4` on Windows |
+
+On some Macs the `F` keys need `Fn`. Game keys do not work in the launcher.
+
+To change them, open **Additional settings > Map controls** in the launcher. Click a panel, coin or service button, press the key you want, and press **Save** when you are done. A key cannot be used for two things. **Reset** restores the defaults, and `Esc` cancels. `Esc` cannot be assigned.
+
+### Audio calibration
+
+If the music feels out of step with the arrows, open **Additional settings > Calibrate audio** in the launcher. Listen to the beat, press any key on each one 20 times, and press **Save**. The arrows then wait for what you actually hear. It does not change the game's rules or timing windows. Calibrate again if you change speakers or headphones. **Set to 0** turns it off.
+
+### 3D dancer opacity
+
+If the 3D dancer of the Remix songs and its stage distract you from the arrows, lower **3D dancer opacity** in **Additional settings**. 100% draws them as usual and 0% leaves them black. It only changes how they look, not the game.
+
+### Life and grades
+
+The 2nd is stricter than the 1st: a Miss costs more points and more life. You clear the song if your life is still up and you missed no more than half of the rows. With the default setting, you cannot be cut off mid-song on Stage 1. From the stage set by STAGE BREAK onward, the game ends if your life stays at the minimum long enough. In Remix you can be cut off on any stage.
+
+At the end you get a grade: **S, A, B, C, D or F**. An S requires 98% and no Bad or Miss. The announcer only speaks with two players: it says the better of the two grades, and nothing if that grade is an S.
+
+## Game modes
+
+| Corner | Mode | Players | Stages |
+|---|---|---|---|
+| ↖ | Single, from the first songs | 1 or 2 | STAGE NUMBER (4) |
+| ↗ | Single, starting further in | 1 or 2 | STAGE NUMBER (4) |
+| ↙ | Double (1 player) or Battle (2 players) | 1 / 2 | 3 / BATTLE STAGE NUMBER (2) |
+| ↘ | Remix | 1 or 2 | 2 |
+
+- **Single.** Each stage offers 4 songs. The ↗ corner skips the first sets of songs and starts with harder ones.
+- **Double.** One player uses both pads, with 10 panels on a centered field. An **S on the third stage** earns an extra stage.
+- **Remix.** Long remixes with a 3D dancer on a stage whose lights follow the music.
+- **Battle.** Both players dance the same steps, and a tug-of-war bar at the top moves toward whoever is doing better: each Perfect, Great, Good and Bad pulls it, and a combo pulls harder. Nobody fails mid-song. The bar carries over from one stage to the next. Battle chooses songs from a list of two CDs (see below), and only after its last stage does DANCE GRADE appear, with the totals of every stage and **WIN** or **LOSE**.
+
+On the **list of two CDs** (Battle and Event), the upper corners choose a CD, and the lower corners move back or forward through the songs. Hold them to keep moving. You have 60 seconds.
+
+Some songs are hidden and appear as on the original machine, depending on your grades and on two counters the machine keeps. **CLEAR CONDITION** in the service menu resets those counters.
+
+### Event mode
+
+Turn it on from the service menu: GAME OPTION, set GAME MODE to EVENT, then SAVE AND EXIT.
+
+- Exiting the service menu adds **2 credits**, and in this mode they are **never spent**.
+- There is no mode screen: you go straight to the list of two CDs, with the songs of every mode.
+- It is **one song per game**. After the grade, it goes back to the start.
+- With two players, both get the same steps.
+- The EVENT sign replaces the credit counter.
+
+### Free play
+
+In COIN OPTION, raise COIN SETTING past 10 to reach **FREE PLAY**, then SAVE AND EXIT. Nobody needs a credit, and coins are not counted. As on the original machine, the INSERT COIN sign keeps blinking under FREE PLAY.
+
+## Service menu
+
+| Option | Values | Default |
+|---|---|---|
+| GAME MODE | Normal, Event | Normal |
+| STAGE NUMBER | 3, 4 or 5 Stage | 4 Stage |
+| BATTLE STAGE NUMBER | 1, 2 or 3 Stage | 2 Stage |
+| LANGUAGE | Korea, English, China (the texts of the mode and music screens) | Korea |
+| DIFFICULTY | Easy, Normal, Hard (the timing windows) | Normal |
+| STAGE BREAK | 1 Stage up to STAGE NUMBER | 2 Stage |
+| SHOW HELP | Off, On (the tutorial) | On |
+| DEMO SOUND | Off, On | Off |
+| COIN SETTING (in COIN OPTION) | Free play, or 1 to 10 coins per credit | 5 |
+
+**DEFAULT SETTING** puts the game options back to their defaults; it does not touch the coins or the counters. **CLEAR CONDITION** resets the counters of the hidden songs. Use **SAVE AND EXIT** to save, or **EXIT** to leave without saving. Settings persist after closing the game. Credits are lost when the machine is turned off, as on the original.
+
+The program on the disc also has a DEBUG option, a development aid that real cabinets do not show. It is left out and always off.
+
+The original machine also lights the cabinet lamps in I/O TEST and during selection; that is not reproduced.
+
+## Cheats
+
+Enter them by stepping on the panels on the mode or music screen. The keys shown are the defaults. Each player has their own, and they last the whole game. Unlike the 1st, entering a code again does not remove it: only **Clear All** does. A new speed replaces the one before (they do not add up).
+
+The panels also choose on those screens, so avoid stepping on the same corner twice in a row while you type a code: that confirms.
+
+| Cheat | Sequence | P1 keys | P2 keys | Effect |
+|---|---|---|---|---|
+| Vanish | ● ● ↗ ↖ ● ↘ ↙ ● | `S S E Q S C Z S` | `K K O U K . M K` | Arrows fade out before reaching the top. |
+| Mirror | ● ● ↙ ● ↗ ↘ ● ↖ | `S S Z S E C S Q` | `K K M K O . K U` | Mirrors the arrows. |
+| Random | ● ↙ ● ↘ ● ↗ ● ↖ | `S Z S C S E S Q` | `K M K . K O K U` | Each arrow falls randomly within its half of the pad. |
+| X2 | ● ● ↖ ● ● ● ↗ ● | `S S Q S S S E S` | `K K U K K K O K` | Doubles the speed. |
+| X4 | ● ● ↘ ● ● ↖ ● ● | `S S C S S Q S S` | `K K . K K U K K` | Quadruples the speed. |
+| X8 | ● ● ↙ ● ↘ ● ● ● | `S S Z S C S S S` | `K K M K . K K K` | Multiplies the speed by 8. |
+| Copy | ● ● ↖ ↗ ↖ ↗ ● ● | `S S Q E Q E S S` | `K K U O U O K K` | With two players, P2 gets P1's arrows. |
+| Reverse Copy | ● ● ↗ ↖ ↗ ↖ ● ● | `S S E Q E Q S S` | `K K O U O U K K` | With two players, P2 gets P1's arrows inverted. |
+| Hidden arrows | ↖ ↗ ● ↖ ↗ ● ↖ ↗ | `Q E S Q E S Q E` | `U O K U O K U O` | Only the first row of arrows of the song is shown. The rest are invisible, but they still count. |
+| Turn | ↙ ↘ ● ↖ ↘ ↙ ● ↗ | `Z C S Q C Z S E` | `M . K U . M K O` | Double and Remix Double only: every arrow also appears turned 180°, from one pad to the other. The original arrows stay. |
+| Clear All | ● ● ● ● ● ● ● ● | `S S S S S S S S` | `K K K K K K K K` | Removes all of that player's cheats (and turns Remix Double back into Remix). |
+
+Two more codes open hidden modes:
+
+| Mode | Sequence | P1 keys | P2 keys | Where |
+|---|---|---|---|---|
+| Secret mode | ↗ ● ↙ ↗ ↖ ● ↘ ↖ | `E S Z E Q S C Q` | `O K M O U K . U` | On the mode screen, before confirming. You choose among the Single songs on a list of two CDs. |
+| Remix Double | ↙ ↖ ↙ ● ↗ ↘ ↗ ● | `Z Q Z S E C E S` | `M U M K O . O K` | On the Remix music screen, with one player. The remixes become Double charts. |
+
+## Disclaimer
+
+This is a fan project with no affiliation with Andamiro or the Pump It Up rights holders. Trademarks and game content belong to their respective owners. Only use files obtained from a legal backup of your own copy.
+
+## Thanks
+
+The setup screens use the [Inter](https://github.com/rsms/inter) typeface, under the [SIL Open Font License](assets/fonts/OFL-Inter.txt).
+
+To the whole Pump It Up community: to everyone who has kept the machines alive, documented the game and kept dancing for more than 25 years. This is for you. We hope you enjoy it.
