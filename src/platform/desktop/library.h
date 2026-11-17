@@ -23,6 +23,10 @@ struct Settings {
   int audio_offset_ms = 0;
   // How visible the 3D dancer and its stage are, in percent. 100 draws them as usual.
   int scene_opacity = 100;
+  // Every hidden song shows, without touching the saved CLEAR CONDITION counters.
+  bool unlock_all = false;
+  // Stage 2 of SINGLE always offers Final Audition in place of its 4th song.
+  bool final_audition = false;
   // The machine's EEPROM (MachineSettings::values): mode, difficulty, stage break, help,
   // demo sound, coins, then the 2nd's STAGE NUMBER, BATTLE STAGE NUMBER, LANGUAGE, DEBUG
   // and the two CLEAR CONDITION counters. Older saves have only the first 6.

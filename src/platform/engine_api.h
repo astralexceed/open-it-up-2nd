@@ -103,6 +103,10 @@ PIU_EXPORT void piu_select_end();
 PIU_EXPORT void piu_set_wide(int wide);
 // How visible the 3D backgrounds are, from 0 to 100 percent.
 PIU_EXPORT void piu_set_scene_opacity(int percent);
+// 1: the selection treats every condition that hides a song as met (see SelectScreen).
+PIU_EXPORT void piu_set_unlock_all(int unlock);
+// 1: stage 2 of SINGLE always offers Final Audition (HIDDEN's song) in place of its 4th.
+PIU_EXPORT void piu_set_final_audition(int on);
 PIU_EXPORT int piu_next_sound();
 PIU_EXPORT int piu_chart_margin(const char* name);
 PIU_EXPORT int piu_chart_track();

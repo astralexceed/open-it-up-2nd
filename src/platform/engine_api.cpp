@@ -41,6 +41,10 @@ struct Engine {
   piu::FixedClock calibration_clock;
   bool calibration_clock_running = false;
   int audio_offset_ms = 0;
+  // The launcher's "Unlock hidden songs".
+  bool unlock_all = false;
+  // The launcher's "Final Audition".
+  bool final_audition = false;
   int flight_counter = 0;
   // 2nd: the life bar toggles, never reset while the machine is on.
   std::array<int, 2> life_toggles{};
@@ -610,7 +614,8 @@ PIU_EXPORT void piu_select_begin(double now_ms) {
   ++engine->session.stage;
   engine->select.emplace(*engine->stage_config, *engine->mode_bga, *engine->music_bga, *engine->cd_bga, engine->assets,
                          engine->coins, engine->session, engine->settings.game_mode == 1, engine->settings.stage_number,
-                         &engine->settings.clear_counters);
+                         &engine->settings.clear_counters, engine->unlock_all,
+                         engine->final_audition);
   engine->clock.start(now_ms, 0.0);
 }
 // 0 nothing, 1 mode music, 2 select music, 3 preview, 4 stop music, 5 needs title, 6 done.
@@ -649,6 +654,8 @@ PIU_EXPORT int piu_select_cd_offset() { return engine->stage_config->cd_offset; 
 PIU_EXPORT void piu_select_end() { engine->select.reset(); }
 
 PIU_EXPORT void piu_set_wide(int wide) { engine->renderer.set_wide(wide != 0); }
+PIU_EXPORT void piu_set_unlock_all(int unlock) { engine->unlock_all = unlock != 0; }
+PIU_EXPORT void piu_set_final_audition(int on) { engine->final_audition = on != 0; }
 PIU_EXPORT void piu_set_scene_opacity(int percent) { engine->renderer.set_scene_opacity(static_cast<float>(percent) / 100.0f); }
 // Next sound effect as sound | channel << 8 | loop << 16, or -1 when there are no more.
 PIU_EXPORT int piu_next_sound() {

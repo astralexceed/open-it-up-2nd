@@ -73,11 +73,14 @@ constexpr std::array<std::pair<int, char>, 5> kCodePanels = {
 
 SelectScreen::SelectScreen(const StageConfig& config, const Bga& mode_bga, const Bga& music_bga, const Bga& cd_bga,
                            const Assets& assets, CoinBox& coins, SelectSession& session, bool event_mode,
-                           int stage_number, std::array<int, 2>* counters)
+                           int stage_number, std::array<int, 2>* counters, bool unlock_all,
+                           bool final_audition)
     : config_(config), coins_(coins), session_(session), mode_(mode_bga, assets, missing_),
       music_(music_bga, assets, missing_), cds_(cd_bga, assets, missing_), hud_(assets) {
   stage_number_ = stage_number;
   counters_ = counters;
+  unlock_all_ = unlock_all;
+  final_audition_ = final_audition;
   if (const Texture* texture = assets.texture("dec2")) digits_ = *texture;
   if (event_mode && session_.stage == 1) {
     // EVENT starts on the music screen; with two players, player 1 gets 0x1000.
@@ -156,10 +159,13 @@ void SelectScreen::build_song_list() {
     songs_[slot] = StageSong{};
     present_[slot] = false;
   };
-  const auto counter = [&](std::size_t i) { return counters_ != nullptr ? (*counters_)[i] : 0; };
+  const auto counter = [&](std::size_t i) {
+    if (unlock_all_) return 200;
+    return counters_ != nullptr ? (*counters_)[i] : 0;
+  };
   const auto raise = [&](std::size_t i) {
     // Up to 200.
-    if (counters_ != nullptr) (*counters_)[i] = std::min((*counters_)[i] + 1, 200);
+    if (counters_ != nullptr && !unlock_all_) (*counters_)[i] = std::min((*counters_)[i] + 1, 200);
   };
   constexpr std::size_t kSingle = 0, kDouble = 1, kRemix = 2, kHidden = 4;
   const int s = session_.stage - 1;
@@ -172,7 +178,7 @@ void SelectScreen::build_song_list() {
     case kModeEasy:
       copy_stage(kSingle, s);
       // Stage 2: the 3rd song cleared with S or A swaps the 4th for HIDDEN's song.
-      if (s == 1 && previous == 2 && letter <= 2) put(3, kHidden, 0);
+      if (s == 1 && (final_audition_ || (previous == 2 && letter <= 2))) put(3, kHidden, 0);
       break;
     case kModeHard: {
       int block = s + 3;
@@ -197,7 +203,7 @@ void SelectScreen::build_song_list() {
       copy_stage(kRemix, s);
       if (s == 1) {
         if (previous == 3) put(0, kRemix, 0);
-        if (letter != 1) remove(3);
+        if (letter != 1 && !unlock_all_) remove(3);
       }
       break;
     case kModeBattle:
@@ -267,7 +273,7 @@ void SelectScreen::browse(int direction) {
   }
   // Outside EVENT the locked songs of SINGLE stay hidden, both behind CLEAR CONDITION
   // counter 0 (the original reads counter 0 for the 7th stage too).
-  const int counter = counters_ != nullptr ? (*counters_)[0] : 0;
+  const int counter = unlock_all_ ? 200 : counters_ != nullptr ? (*counters_)[0] : 0;
   if (session_.mode != kModeEvent && browse_list_ == 0 && column == 2 &&
       ((row == 4 && counter < 30) || (row == 6 && counter < 20))) {
     songs_[1] = StageSong{};

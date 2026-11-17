@@ -188,6 +188,8 @@ Settings load_settings() {
   }
   if (const Json* keys = root->find("keys"); keys != nullptr) settings.keys = keys->string();
   if (const Json* offset = root->find("audioOffset"); offset != nullptr) settings.audio_offset_ms = static_cast<int>(offset->number());
+  if (const Json* unlock = root->find("unlockAll"); unlock != nullptr) settings.unlock_all = unlock->number() != 0.0;
+  if (const Json* fa = root->find("finalAudition"); fa != nullptr) settings.final_audition = fa->number() != 0.0;
   if (const Json* opacity = root->find("sceneOpacity"); opacity != nullptr) {
     settings.scene_opacity = std::clamp(static_cast<int>(opacity->number()), 0, 100);
   }
@@ -206,6 +208,8 @@ bool save_settings(const Settings& settings) {
   if (!settings.keys.empty()) text << ",\"keys\":" << quoted(settings.keys);
   if (settings.audio_offset_ms != 0) text << ",\"audioOffset\":" << settings.audio_offset_ms;
   if (settings.scene_opacity != 100) text << ",\"sceneOpacity\":" << settings.scene_opacity;
+  if (settings.unlock_all) text << ",\"unlockAll\":1";
+  if (settings.final_audition) text << ",\"finalAudition\":1";
   if (settings.machine) {
     text << ",\"machine\":[";
     for (std::size_t i = 0; i < settings.machine->size(); ++i) text << (i == 0 ? "" : ",") << (*settings.machine)[i];

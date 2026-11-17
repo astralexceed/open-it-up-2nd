@@ -2206,6 +2206,33 @@ void test_second_music_screen() {
   check(present(piu::kModeNonstop, 2, 3, 1, 4) == "xxxx", "REMIX 2 con S la deja");
   check(present(piu::kModeDouble, 5, 0, 1, 4) == "----", "fuera de la tabla no hay CDs");
 
+  // The launcher's "Unlock hidden songs": every condition counts as met, and the saved
+  // counters do not move.
+  const auto unlocked = [&](int mode, int stage, int previous, int letter, bool all = true, bool final_audition = false) {
+    piu::SelectSession s;
+    s.players = 1;
+    s.stage = stage;
+    s.mode = mode;
+    s.previous_song = previous;
+    s.previous_letter = letter;
+    piu::SelectScreen sc(config, empty, empty, empty, assets, box, s, false, 4, &counters, all, final_audition);
+    std::string out;
+    for (int slot = 0; slot < 4; ++slot) out += sc.song_present(slot) ? "x" : "-";
+    return std::make_pair(out, sc.slot_song(3).name);
+  };
+  counters = {};
+  check(unlocked(piu::kModeEasy, 2, 0, 6).second == "s13", "desbloqueado: SINGLE 2 conserva su cuarta canción");
+  check(unlocked(piu::kModeEasy, 2, 0, 6, false, true) == std::make_pair(std::string("xxxx"), std::string("h00")),
+        "Final Audition: SINGLE 2 trae la canción de HIDDEN sin la A");
+  check(unlocked(piu::kModeEasy, 3, 0, 6, false, true).second == "s23", "Final Audition solo cambia la etapa 2");
+  check(unlocked(piu::kModeHard, 2, 0, 6, false, true).first == "xxx-", "Final Audition sola no desbloquea lo demás");
+  check(unlocked(piu::kModeHard, 2, 0, 3).first == "xxxx", "desbloqueado: el bloque 5 trae su cuarta");
+  check(unlocked(piu::kModeHard, 4, 9, 6).first == "xxxx", "desbloqueado: el bloque 7 trae su cuarta");
+  check(unlocked(piu::kModeDouble, 4, 0, 6).first == "xxxx", "desbloqueado: la etapa extra de Double completa");
+  check(unlocked(piu::kModeNonstop, 2, 3, 2).first == "xxxx", "desbloqueado: REMIX 2 sin S deja la cuarta");
+  check(counters == (std::array<int, 2>{0, 0}), "desbloqueado: los contadores guardados no cambian");
+  check(present(piu::kModeHard, 2, 9, 6, 4) == "xxx-", "sin desbloquear vuelve a lo normal");
+
   // The chart of each case.
   piu::SelectSession couple;
   couple.players = 3;

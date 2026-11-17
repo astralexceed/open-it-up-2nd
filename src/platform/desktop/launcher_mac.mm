@@ -42,6 +42,8 @@ NSDictionary<NSString*, NSDictionary<NSString*, NSString*>*>* Texts() {
       @"displayWindowed" : @"Windowed",
       @"displayFullscreen" : @"Fullscreen",
       @"sceneOpacity" : @"3D dancer opacity",
+      @"unlockAll" : @"Unlock hidden songs",
+      @"finalAudition" : @"Final Audition (replaces Fighting Spirits)",
       @"mapControls" : @"Map controls",
       @"calibrateAudio" : @"Calibrate audio",
       @"launch" : @"Launch game",
@@ -83,6 +85,8 @@ NSDictionary<NSString*, NSDictionary<NSString*, NSString*>*>* Texts() {
       @"displayWindowed" : @"Ventana",
       @"displayFullscreen" : @"Pantalla completa",
       @"sceneOpacity" : @"Opacidad del bailarín 3D",
+      @"unlockAll" : @"Desbloquear canciones ocultas",
+      @"finalAudition" : @"Final Audition (reemplaza a Fighting Spirits)",
       @"mapControls" : @"Mapear controles",
       @"calibrateAudio" : @"Calibrar audio",
       @"launch" : @"Lanzar juego",
@@ -135,6 +139,8 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
   NSPopUpButton* _display;
   NSTextField* _opacityLabel;
   NSSlider* _opacity;
+  NSButton* _unlock;
+  NSButton* _finalAudition;
   piu::desktop::Settings _settings;
   piu::desktop::LibraryState _state;
   BOOL _busy;
@@ -271,6 +277,12 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
   _opacityLabel = [self labelForKey:nil size:12 bold:NO];
   _opacityLabel.textColor = NSColor.secondaryLabelColor;
   _opacity = [self addSliderWithAction:@selector(opacityChanged:)];
+  _unlock = [NSButton checkboxWithTitle:@"" target:self action:@selector(settingChanged:)];
+  [_stack addArrangedSubview:_unlock];
+  [_unlock.widthAnchor constraintEqualToConstant:_width].active = YES;
+  _finalAudition = [NSButton checkboxWithTitle:@"" target:self action:@selector(settingChanged:)];
+  [_stack addArrangedSubview:_finalAudition];
+  [_finalAudition.widthAnchor constraintEqualToConstant:_width].active = YES;
   _mapKeys = [self addButtonWithAction:@selector(mapKeys:)];
   _calibrate = [self addButtonWithAction:@selector(calibrate:)];
 
@@ -333,6 +345,10 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
   [self fillPopup:_language keys:@[ @"languageEnglish", @"languageSpanish" ] selected:_settings.language == "es" ? 1 : 0];
   [self fillPopup:_display keys:@[ @"displayWindowed", @"displayFullscreen" ] selected:_settings.fullscreen ? 1 : 0];
   _opacity.integerValue = _settings.scene_opacity;
+  _unlock.title = [self text:@"unlockAll"];
+  _unlock.state = _settings.unlock_all ? NSControlStateValueOn : NSControlStateValueOff;
+  _finalAudition.title = [self text:@"finalAudition"];
+  _finalAudition.state = _settings.final_audition ? NSControlStateValueOn : NSControlStateValueOff;
   [self renderOpacity];
   [self renderControls];
   [self renderStatus];
@@ -386,6 +402,8 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
 - (void)storeChoices {
   _settings.wide = _aspect.indexOfSelectedItem == 1;
   _settings.fullscreen = _display.indexOfSelectedItem == 1;
+  _settings.unlock_all = _unlock.state == NSControlStateValueOn;
+  _settings.final_audition = _finalAudition.state == NSControlStateValueOn;
   piu::desktop::save_settings(_settings);
 }
 

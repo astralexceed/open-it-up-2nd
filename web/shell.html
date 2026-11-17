@@ -41,6 +41,8 @@
   h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--soft); }
   progress { width: 100%; height: 8px; accent-color: var(--yellow); }
   input[type=range] { width: 100%; margin: 4px 0; accent-color: var(--yellow); }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+  .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--yellow); }
   input[type=range]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
   progress[hidden] { display: none; }
   .note { margin: 0; color: var(--soft); font-size: 12px; }
@@ -92,6 +94,8 @@
       <label class="field"><span><span data-i18n="sceneOpacity"></span>: <output id="opacityValue">100%</output></span>
         <input id="opacity" type="range" min="0" max="100" step="5" value="100">
       </label>
+      <label class="check"><input id="unlock" type="checkbox"> <span data-i18n="unlockAll"></span></label>
+      <label class="check"><input id="finalAudition" type="checkbox"> <span data-i18n="finalAudition"></span></label>
       <button id="mapKeys" type="button" data-i18n="mapControls"></button>
       <button id="calibrate" type="button" data-i18n="calibrateAudio"></button>
     </section>
@@ -138,6 +142,8 @@
   const ASPECT_KEY = "open-it-up-2nd-aspect";
   const DISPLAY_KEY = "open-it-up-2nd-display";
   const OPACITY_KEY = "open-it-up-2nd-scene-opacity";
+  const UNLOCK_KEY = "open-it-up-2nd-unlock-all";
+  const FINAL_AUDITION_KEY = "open-it-up-2nd-final-audition";
   const KEYS_KEY = "open-it-up-2nd-keys";
   const AUDIO_OFFSET_KEY = "open-it-up-2nd-audio-offset";
 
@@ -167,6 +173,8 @@
       displayWindowed: "Windowed",
       displayFullscreen: "Fullscreen",
       sceneOpacity: "3D dancer opacity",
+      unlockAll: "Unlock hidden songs",
+      finalAudition: "Final Audition (replaces Fighting Spirits)",
       mapControls: "Map controls",
       calibrateAudio: "Calibrate audio",
       launch: "Launch game",
@@ -212,6 +220,8 @@
       displayWindowed: "Ventana",
       displayFullscreen: "Pantalla completa",
       sceneOpacity: "Opacidad del bailarín 3D",
+      unlockAll: "Desbloquear canciones ocultas",
+      finalAudition: "Final Audition (reemplaza a Fighting Spirits)",
       mapControls: "Mapear controles",
       calibrateAudio: "Calibrar audio",
       launch: "Lanzar juego",
@@ -886,6 +896,18 @@
     applyOpacity(percent);
   }
 
+  // The launcher's "Unlock hidden songs": the saved CLEAR CONDITION counters stay as they are.
+  function restoreUnlock() {
+    let on = false;
+    try { on = localStorage.getItem(UNLOCK_KEY) === "1"; } catch { /* Off it is. */ }
+    $("unlock").checked = on;
+    Module._piu_set_unlock_all(on ? 1 : 0);
+    let finalAudition = false;
+    try { finalAudition = localStorage.getItem(FINAL_AUDITION_KEY) === "1"; } catch { /* Off it is. */ }
+    $("finalAudition").checked = finalAudition;
+    Module._piu_set_final_audition(finalAudition ? 1 : 0);
+  }
+
   function restoreDisplay() {
     let display = "windowed";
     try { if (localStorage.getItem(DISPLAY_KEY) === "fullscreen") display = "fullscreen"; } catch { /* Windowed it is. */ }
@@ -914,6 +936,7 @@
     restoreAspect();
     restoreDisplay();
     restoreOpacity();
+    restoreUnlock();
     restoreKeys();
     restoreAudioOffset();
     $("mapKeys").addEventListener("click", openKeyMap);
@@ -940,6 +963,14 @@
     $("run").addEventListener("click", () => { enterChosenDisplay(); audioContext.resume(); startAttract(); });
     $("display").addEventListener("change", event => {
       try { localStorage.setItem(DISPLAY_KEY, event.target.value); } catch { /* Lasts until the page closes. */ }
+    });
+    $("unlock").addEventListener("change", event => {
+      Module._piu_set_unlock_all(event.target.checked ? 1 : 0);
+      try { localStorage.setItem(UNLOCK_KEY, event.target.checked ? "1" : "0"); } catch { /* Lasts until the page closes. */ }
+    });
+    $("finalAudition").addEventListener("change", event => {
+      Module._piu_set_final_audition(event.target.checked ? 1 : 0);
+      try { localStorage.setItem(FINAL_AUDITION_KEY, event.target.checked ? "1" : "0"); } catch { /* Lasts until the page closes. */ }
     });
     $("opacity").addEventListener("input", event => {
       const percent = Number(event.target.value);

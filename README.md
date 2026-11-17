@@ -131,6 +131,10 @@ On the **list of two CDs** (Battle and Event), the upper corners choose a CD, an
 
 Some songs are hidden and appear as on the original machine, depending on your grades and on two counters the machine keeps. **CLEAR CONDITION** in the service menu resets those counters.
 
+To play them all without earning them, turn on **Unlock hidden songs** in the launcher's **Additional settings**. It does not change the counters the machine keeps, so turning it off brings back the normal behavior.
+
+Final Audition has its own option, **Final Audition (replaces Fighting Spirits)**. On the machine it only appears on stage 2 of the ↖ corner after an S or A on the third song of stage 1, and it takes the place of Fighting Spirits. With the option on, it is always there, and Fighting Spirits is not on that stage.
+
 ### Event mode
 
 Turn it on from the service menu: GAME OPTION, set GAME MODE to EVENT, then SAVE AND EXIT.

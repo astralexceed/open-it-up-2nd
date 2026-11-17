@@ -59,7 +59,8 @@ class SelectScreen {
   // CLEAR CONDITION counters of the EEPROM, which the music screen reads and raises.
   SelectScreen(const StageConfig& config, const Bga& mode_bga, const Bga& music_bga, const Bga& cd_bga,
                const Assets& assets, CoinBox& coins, SelectSession& session, bool event_mode,
-               int stage_number = 4, std::array<int, 2>* counters = nullptr);
+               int stage_number = 4, std::array<int, 2>* counters = nullptr, bool unlock_all = false,
+               bool final_audition = false);
 
   // A panel went down: 0-4 on the left pad, 5-9 on the right.
   void press(int panel);
@@ -159,6 +160,13 @@ class SelectScreen {
   int shown_dir_ = 0;
   int stage_number_ = 4;
   std::array<int, 2>* counters_ = nullptr;
+  // A choice of the port (the launcher's "Unlock hidden songs"): every condition that hides
+  // a song counts as met. The CLEAR CONDITION counters read as full, but the saved ones
+  // neither change nor grow, so turning it off leaves the machine as it was.
+  bool unlock_all_ = false;
+  // Also a choice of the port (the launcher's own "Final Audition" option): stage 2 of
+  // SINGLE always gets HIDDEN's song in place of the 4th, without the S or A it needs.
+  bool final_audition_ = false;
   std::array<bool, 4> present_{};
   bool confirming_ = false;
   int previous_ = 8;
