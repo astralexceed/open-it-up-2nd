@@ -834,6 +834,7 @@ GameExit GameApp::run() {
   piu_set_scene_opacity(settings_.scene_opacity);
   piu_set_unlock_all(settings_.unlock_all ? 1 : 0);
   piu_set_final_audition(settings_.final_audition ? 1 : 0);
+  piu_set_auto_play(settings_.auto_play ? 1 : 0);
   piu_set_audio_offset(settings_.audio_offset_ms);
   load_dancer();
 

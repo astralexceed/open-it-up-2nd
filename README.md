@@ -32,7 +32,13 @@ You will need these files from your own copy:
 | The game's CHD (any file name) | BGAs, steps, sprites, the 3D dancer and music | Yes |
 | `piu10.u9` | Extra sound effects (grades, coins, menus and more). The 2nd uses the same ones as the 1st | No, but those effects will be missing |
 
-The disc of the 2nd has its music first and its data in a second session. Make the CHD with a recent `chdman` (for example, from `brew install rom-tools`), which keeps both sessions: `chdman createcd -i game.cue -o game.chd`.
+The disc of the 2nd has its music first and its data in a second session. Recent versions of `chdman` lose the last music track of the first session when the cue sheet marks the sessions (it is the preview of one of the Remix songs, and it would play silent). Before making the CHD, make a copy of the `.cue` without the lines that start with `REM SESSION` and `REM LEAD-OUT`, and use that copy:
+
+```
+chdman createcd -i game-one-session.cue -o game.chd
+```
+
+The launcher removes the silence that this leaves between the music and the data, so the result is the same as the disc.
 
 **Windows.** Put the `.exe` in its own folder and open it. The program is not signed, so Windows may block it: choose **More info > Run anyway**.
 
@@ -69,7 +75,7 @@ Extracted files take about 800 MB. On the web, clearing the site's data means ex
 ## How to play
 
 1. In the launcher, choose the game's CHD (any file name) and, if you have it, `piu10.u9`. You only do this once.
-2. Adjust the aspect ratio, language and display mode, then press **Launch game**. Launching is like turning the machine on: it starts with no credits.
+2. Adjust the aspect ratio, language and display mode (and [AUTO PLAY](#auto-play) if you play without a dance pad), then press **Launch game**. Launching is like turning the machine on: it starts with no credits.
 3. Insert coins. By default, 5 coins are 1 credit, and each player pays one credit.
 4. Step on the **center** of your pad on the title screen.
 5. With SHOW HELP on, a short tutorial plays first. Step on the center to skip it.
@@ -107,6 +113,12 @@ To change them, open **Additional settings > Map controls** in the launcher. Cli
 ### Audio calibration
 
 If the music feels out of step with the arrows, open **Additional settings > Calibrate audio** in the launcher. Listen to the beat, press any key on each one 20 times, and press **Save**. The arrows then wait for what you actually hear. It does not change the game's rules or timing windows. Calibrate again if you change speakers or headphones. **Set to 0** turns it off.
+
+### AUTO PLAY
+
+To follow the songs without a dance pad, turn on **AUTO PLAY (every arrow PERFECT)** in **Additional settings**. The machine steps every arrow on its exact time and every row is a Perfect; your own steps still light the pads but do not count. It works in every mode, with one or two players.
+
+Songs played with AUTO PLAY count like any other: the score and the grade show them, and they can raise the CLEAR CONDITION counters of the [hidden songs](#hidden-songs). It is saved with the other settings, so remember to turn it off when you want to play for real. It is not part of the original game and does not change the demo.
 
 ### 3D dancer opacity
 

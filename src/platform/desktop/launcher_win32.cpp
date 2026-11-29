@@ -29,7 +29,7 @@ constexpr COLORREF kSoft = RGB(0xa7, 0xa1, 0xc4);
 constexpr COLORREF kOrange = RGB(0xff, 0x6a, 0x1f);  // The orange of the icon.
 constexpr COLORREF kWarn = RGB(0xff, 0x8a, 0x5c);
 
-enum Control { kChooseChd = 101, kAddSounds, kLaunch, kAspect, kLanguage, kDisplay, kMapKeys, kCalibrate, kOpacity, kUnlock, kFinalAudition };
+enum Control { kChooseChd = 101, kAddSounds, kLaunch, kAspect, kLanguage, kDisplay, kMapKeys, kCalibrate, kOpacity, kUnlock, kFinalAudition, kAutoPlay };
 
 struct Text {
   const char* key;
@@ -60,6 +60,7 @@ const Text kTexts[] = {
     {"sceneOpacity", "3D dancer opacity", "Opacidad del bailarín 3D"},
     {"unlockAll", "Unlock hidden songs", "Desbloquear canciones ocultas"},
     {"finalAudition", "Final Audition (replaces Fighting Spirits)", "Final Audition (reemplaza a Fighting Spirits)"},
+    {"autoPlay", "AUTO PLAY (every arrow PERFECT)", "AUTO PLAY (todas las flechas en PERFECT)"},
     {"mapControls", "Map controls", "Mapear controles"},
     {"calibrateAudio", "Calibrate audio", "Calibrar audio"},
     {"launch", "Launch game", "Lanzar juego"},
@@ -173,6 +174,7 @@ class Launcher {
   HWND opacity_ = nullptr;
   HWND unlock_ = nullptr;
   HWND final_audition_ = nullptr;
+  HWND auto_play_ = nullptr;
   Settings settings_;
   LibraryState state_;
   bool busy_ = false;
@@ -249,6 +251,7 @@ void Launcher::build() {
   SendMessageW(opacity_, TBM_SETPAGESIZE, 0, 10);
   unlock_ = add(L"BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, Item::Kind::kCheck, body_, kUnlock);
   final_audition_ = add(L"BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, Item::Kind::kCheck, body_, kFinalAudition);
+  auto_play_ = add(L"BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, Item::Kind::kCheck, body_, kAutoPlay);
   map_keys_ = add(L"BUTTON", BS_PUSHBUTTON | WS_TABSTOP, Item::Kind::kButton, body_, kMapKeys);
   calibrate_ = add(L"BUTTON", BS_PUSHBUTTON | WS_TABSTOP, Item::Kind::kButton, body_, kCalibrate);
   add_separator();
@@ -365,6 +368,8 @@ void Launcher::render_texts() {
   SendMessageW(unlock_, BM_SETCHECK, settings_.unlock_all ? BST_CHECKED : BST_UNCHECKED, 0);
   SetWindowTextW(final_audition_, wide(text("finalAudition")).c_str());
   SendMessageW(final_audition_, BM_SETCHECK, settings_.final_audition ? BST_CHECKED : BST_UNCHECKED, 0);
+  SetWindowTextW(auto_play_, wide(text("autoPlay")).c_str());
+  SendMessageW(auto_play_, BM_SETCHECK, settings_.auto_play ? BST_CHECKED : BST_UNCHECKED, 0);
   render_opacity();
   render_controls();
   render_status();
@@ -384,6 +389,7 @@ void Launcher::store_choices() {
   settings_.scene_opacity = static_cast<int>(SendMessageW(opacity_, TBM_GETPOS, 0, 0));
   settings_.unlock_all = SendMessageW(unlock_, BM_GETCHECK, 0, 0) == BST_CHECKED;
   settings_.final_audition = SendMessageW(final_audition_, BM_GETCHECK, 0, 0) == BST_CHECKED;
+  settings_.auto_play = SendMessageW(auto_play_, BM_GETCHECK, 0, 0) == BST_CHECKED;
   save_settings(settings_);
 }
 
@@ -465,7 +471,7 @@ LRESULT Launcher::handle(HWND window, UINT message, WPARAM wparam, LPARAM lparam
         } else {
           store_choices();
         }
-      } else if ((id == kUnlock || id == kFinalAudition) && HIWORD(wparam) == BN_CLICKED) {
+      } else if ((id == kUnlock || id == kFinalAudition || id == kAutoPlay) && HIWORD(wparam) == BN_CLICKED) {
         store_choices();
       } else if (id == kChooseChd) {
         start_job(false, L"CHD (*.chd)\0*.chd\0");

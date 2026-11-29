@@ -399,6 +399,22 @@ void Game::autoplay_lane(int lane) {
   award(lane, result, mask);
 }
 
+void Game::auto_perfect_lane(int lane) {
+  // AUTO PLAY (port): like the demo's autoplay_lane, but on the row's exact time (half a row
+  // into its window, see update_clock) and always a Perfect.
+  const auto l = static_cast<std::size_t>(lane);
+  const int row_number = clock_.judge_row;
+  Row* row = row_at(row_number);
+  const std::uint16_t mask = row != nullptr && row->judged[l] == Judgment::kNone ? row->chart.mask[l] : 0;
+  if (!clock_.open) return;
+  if (last_judged_[l] != row_number && (row == nullptr || row->judged[l] == Judgment::kNone)) locked_[l] = false;
+  if (mask == 0 || locked_[l] || clock_.counter < std::max(clock_.ticks_per_row / 2, clock_.low[0])) return;
+  locked_[l] = true;
+  last_judged_[l] = row_number;
+  row->judged[l] = Judgment::kPerfect;
+  award(lane, Judgment::kPerfect, mask);
+}
+
 void Game::apply_modifiers() {
   // The chart changes in this order: copy, Random, then Mirror.
   const auto column = [](std::uint16_t mask, int c) { return (mask >> c) & 1; };
@@ -785,7 +801,9 @@ void Game::step() {
     apply_input();
     if (clock_.started) {
       for (int lane = 0; lane < 2; ++lane) {
-        if (uses_lane_[static_cast<std::size_t>(lane)]) judge_lane(lane);
+        if (!uses_lane_[static_cast<std::size_t>(lane)]) continue;
+        if (options_.auto_play) auto_perfect_lane(lane);
+        else judge_lane(lane);
       }
     }
   }

@@ -96,6 +96,7 @@
       </label>
       <label class="check"><input id="unlock" type="checkbox"> <span data-i18n="unlockAll"></span></label>
       <label class="check"><input id="finalAudition" type="checkbox"> <span data-i18n="finalAudition"></span></label>
+      <label class="check"><input id="autoPlay" type="checkbox"> <span data-i18n="autoPlay"></span></label>
       <button id="mapKeys" type="button" data-i18n="mapControls"></button>
       <button id="calibrate" type="button" data-i18n="calibrateAudio"></button>
     </section>
@@ -144,6 +145,7 @@
   const OPACITY_KEY = "open-it-up-2nd-scene-opacity";
   const UNLOCK_KEY = "open-it-up-2nd-unlock-all";
   const FINAL_AUDITION_KEY = "open-it-up-2nd-final-audition";
+  const AUTO_PLAY_KEY = "open-it-up-2nd-auto-play";
   const KEYS_KEY = "open-it-up-2nd-keys";
   const AUDIO_OFFSET_KEY = "open-it-up-2nd-audio-offset";
 
@@ -175,6 +177,7 @@
       sceneOpacity: "3D dancer opacity",
       unlockAll: "Unlock hidden songs",
       finalAudition: "Final Audition (replaces Fighting Spirits)",
+      autoPlay: "AUTO PLAY (every arrow PERFECT)",
       mapControls: "Map controls",
       calibrateAudio: "Calibrate audio",
       launch: "Launch game",
@@ -222,6 +225,7 @@
       sceneOpacity: "Opacidad del bailarín 3D",
       unlockAll: "Desbloquear canciones ocultas",
       finalAudition: "Final Audition (reemplaza a Fighting Spirits)",
+      autoPlay: "AUTO PLAY (todas las flechas en PERFECT)",
       mapControls: "Mapear controles",
       calibrateAudio: "Calibrar audio",
       launch: "Lanzar juego",
@@ -906,6 +910,11 @@
     try { finalAudition = localStorage.getItem(FINAL_AUDITION_KEY) === "1"; } catch { /* Off it is. */ }
     $("finalAudition").checked = finalAudition;
     Module._piu_set_final_audition(finalAudition ? 1 : 0);
+    // AUTO PLAY (port option): the machine steps every arrow, all of them Perfect.
+    let autoPlay = false;
+    try { autoPlay = localStorage.getItem(AUTO_PLAY_KEY) === "1"; } catch { /* Off it is. */ }
+    $("autoPlay").checked = autoPlay;
+    Module._piu_set_auto_play(autoPlay ? 1 : 0);
   }
 
   function restoreDisplay() {
@@ -971,6 +980,10 @@
     $("finalAudition").addEventListener("change", event => {
       Module._piu_set_final_audition(event.target.checked ? 1 : 0);
       try { localStorage.setItem(FINAL_AUDITION_KEY, event.target.checked ? "1" : "0"); } catch { /* Lasts until the page closes. */ }
+    });
+    $("autoPlay").addEventListener("change", event => {
+      Module._piu_set_auto_play(event.target.checked ? 1 : 0);
+      try { localStorage.setItem(AUTO_PLAY_KEY, event.target.checked ? "1" : "0"); } catch { /* Lasts until the page closes. */ }
     });
     $("opacity").addEventListener("input", event => {
       const percent = Number(event.target.value);

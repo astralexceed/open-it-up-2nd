@@ -18,6 +18,9 @@ constexpr int kSectorBytes = 2352;
 constexpr int kTrackPadding = 4;
 constexpr std::uint32_t kIsoBlock = 2048;
 constexpr std::uint32_t kVolumeDescriptor = 16;
+// Between the two sessions of a CD-Extra: the first lead-out (6750 frames), the second
+// lead-in (4500) and the pregap of the data track (150).
+constexpr int kSessionGap = 6750 + 4500 + 150;
 constexpr std::uint8_t kSync[12] = {0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00};
 
 std::string upper(std::string text) {
@@ -179,6 +182,26 @@ bool CdImage::open(std::unique_ptr<ByteSource> source, std::string& error) {
   }
   root_ = parse_record(descriptor + 156);
   root_.directory = true;
+
+  // A CHD made from a cue sheet without its REM SESSION lines (see the README) runs the
+  // last audio track on through the gap between the sessions. On the disc that track ends
+  // at the lead-out, so the gap is cut when it is there and silent.
+  CdTrack& last_audio = tracks_[static_cast<std::size_t>(data > 0 ? data - 1 : 0)];
+  if (data > 0 && last_audio.audio && disc_start >= kSessionGap && last_audio.frames > kSessionGap &&
+      silent(last_audio.first_frame + last_audio.frames - kSessionGap, kSessionGap)) {
+    last_audio.frames -= kSessionGap;
+  }
+  return true;
+}
+
+bool CdImage::silent(int first_frame, int count) {
+  for (int frame = first_frame; frame < first_frame + count; ++frame) {
+    const std::uint8_t* data = nullptr;
+    if (!read_frame(frame, data)) return false;
+    for (int i = 0; i < kSectorBytes; ++i) {
+      if (data[i] != 0) return false;
+    }
+  }
   return true;
 }
 

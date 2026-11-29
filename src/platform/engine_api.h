@@ -107,6 +107,8 @@ PIU_EXPORT void piu_set_scene_opacity(int percent);
 PIU_EXPORT void piu_set_unlock_all(int unlock);
 // 1: stage 2 of SINGLE always offers Final Audition (HIDDEN's song) in place of its 4th.
 PIU_EXPORT void piu_set_final_audition(int on);
+// 1: AUTO PLAY (port option): the machine steps every row on its time, always a Perfect.
+PIU_EXPORT void piu_set_auto_play(int on);
 PIU_EXPORT int piu_next_sound();
 PIU_EXPORT int piu_chart_margin(const char* name);
 PIU_EXPORT int piu_chart_track();

@@ -45,6 +45,8 @@ struct Engine {
   bool unlock_all = false;
   // The launcher's "Final Audition".
   bool final_audition = false;
+  // The launcher's AUTO PLAY (port option): every row a Perfect, not in the demo.
+  bool auto_play = false;
   int flight_counter = 0;
   // 2nd: the life bar toggles, never reset while the machine is on.
   std::array<int, 2> life_toggles{};
@@ -228,6 +230,7 @@ PIU_EXPORT int piu_begin(int p1_word, int p2_word, int margin, int double_play, 
   options.debug = 0;
   options.coins = &engine->coins;
   options.demo = demo != 0;
+  options.auto_play = engine->auto_play && demo == 0;
   options.right_side_only = right_only != 0;
   piu::Game game(std::move(*engine->chart), *engine->bga, engine->gameview, engine->assets, options);
   engine->chart.reset();
@@ -656,6 +659,7 @@ PIU_EXPORT void piu_select_end() { engine->select.reset(); }
 PIU_EXPORT void piu_set_wide(int wide) { engine->renderer.set_wide(wide != 0); }
 PIU_EXPORT void piu_set_unlock_all(int unlock) { engine->unlock_all = unlock != 0; }
 PIU_EXPORT void piu_set_final_audition(int on) { engine->final_audition = on != 0; }
+PIU_EXPORT void piu_set_auto_play(int on) { engine->auto_play = on != 0; }
 PIU_EXPORT void piu_set_scene_opacity(int percent) { engine->renderer.set_scene_opacity(static_cast<float>(percent) / 100.0f); }
 // Next sound effect as sound | channel << 8 | loop << 16, or -1 when there are no more.
 PIU_EXPORT int piu_next_sound() {

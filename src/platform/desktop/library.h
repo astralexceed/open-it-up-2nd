@@ -27,6 +27,8 @@ struct Settings {
   bool unlock_all = false;
   // Stage 2 of SINGLE always offers Final Audition in place of its 4th song.
   bool final_audition = false;
+  // AUTO PLAY (port option): the machine steps every row, all of them Perfect.
+  bool auto_play = false;
   // The machine's EEPROM (MachineSettings::values): mode, difficulty, stage break, help,
   // demo sound, coins, then the 2nd's STAGE NUMBER, BATTLE STAGE NUMBER, LANGUAGE, DEBUG
   // and the two CLEAR CONDITION counters. Older saves have only the first 6.

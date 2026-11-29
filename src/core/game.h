@@ -93,6 +93,9 @@ struct GameOptions {
   // 2nd: DEBUG of the service menu: 1 prints the clock at the top left, 2 also
   // turns every row left unstepped into a Perfect.
   int debug = 0;
+  // AUTO PLAY (port option, not part of the original game): the machine steps every row on
+  // its exact time, always a Perfect. The player's own steps still light the pads.
+  bool auto_play = false;
   // 2nd: the score is only drawn with GAME MODE = NORMAL.
   bool show_score = true;
   // 2nd: each life bar blinks with its own toggle. They are
@@ -215,6 +218,7 @@ class Game {
   void update_clock();
   void judge_lane(int lane);
   void autoplay_lane(int lane);
+  void auto_perfect_lane(int lane);
   Row* row_at(int index);
   void apply_input();
   void run_frame();

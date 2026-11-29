@@ -60,6 +60,8 @@ class CdImage {
  private:
   bool read_frame(int frame, const std::uint8_t*& data);
   bool read_sector(std::uint32_t lba, std::uint8_t* out);
+  // True when these frames hold nothing but zeros.
+  bool silent(int first_frame, int count);
   std::vector<IsoEntry> read_directory(const IsoEntry& entry);
   std::optional<IsoEntry> find(const std::string& path);
 
