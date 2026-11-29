@@ -190,6 +190,8 @@ class GameApp {
   bool vsync_display_ = false;
   bool display_paced_ = false;
   int fast_swaps_ = 0;
+  // When the last swap returned, to measure how long each frame lasts on screen.
+  Uint64 last_swap_ = 0;
   bool wait_for_frame();
   void after_swap(Uint64 before);
   double next_focus_try_ = 0.0;
@@ -669,11 +671,16 @@ bool GameApp::wait_for_frame() {
 }
 
 void GameApp::after_swap(Uint64 before) {
-  const double ms = static_cast<double>(SDL_GetPerformanceCounter() - before) * clock_scale_;
+  const Uint64 after = SDL_GetPerformanceCounter();
+  const double ms = static_cast<double>(after - before) * clock_scale_;
+  const double frame_ms = last_swap_ != 0 ? static_cast<double>(after - last_swap_) * clock_scale_ : 1000.0;
+  last_swap_ = after;
   if (display_paced_) {
-    // A swap that does not wait (a hidden window, vsync turned off by the system) would
-    // let the game run far above 60: go back to the limiter until the display waits again.
-    fast_swaps_ = ms < 2.0 ? fast_swaps_ + 1 : 0;
+    // A display that keeps the game at 60 returns from each swap about 16.7 ms after the
+    // last one. Sooner means the game is running above 60: a hidden window, vsync turned off
+    // by the system, or a 120 Hz display whose driver waits for one refresh instead of two.
+    // Go back to the limiter until the display waits again.
+    fast_swaps_ = frame_ms < 14.0 ? fast_swaps_ + 1 : 0;
     // (Showing the window again tries the display once more: see the main loop.)
     if (fast_swaps_ >= 10) display_paced_ = false;
     return;
@@ -835,6 +842,7 @@ GameExit GameApp::run() {
   piu_set_unlock_all(settings_.unlock_all ? 1 : 0);
   piu_set_final_audition(settings_.final_audition ? 1 : 0);
   piu_set_auto_play(settings_.auto_play ? 1 : 0);
+  piu_set_steady_hud(settings_.steady_hud ? 1 : 0);
   piu_set_audio_offset(settings_.audio_offset_ms);
   load_dancer();
 

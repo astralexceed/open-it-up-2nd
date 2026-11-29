@@ -1033,16 +1033,18 @@ void Game::draw_life_bar(DrawList& out, int lane) const {
   int& toggle = life_toggles()[l];
   toggle = (toggle + 1) % 2;
   draw_sprite(out, kLifeBaseSprite[l], 1.0f, 0.0f, white);
-  if (toggle == 0) return;
+  if (toggle == 0 && !options_.steady_hud) return;
+  // Anti screen burn: lit on every frame at half strength, what the eye sees of the flicker.
+  const Color fill = options_.steady_hud ? Color{1.0f, 1.0f, 1.0f, 0.5f} : white;
   const ResolvedQuad* q = hud_sprite(kLifeFillSprite[l]);
   if (q == nullptr) return;
   const auto texture_w = static_cast<float>(q->texture.width);
   if (lane == 0) {
     emit_quad(out, q->texture, q->x + texture_w - width, q->y, width, q->h, q->u0 + texture_w - width, q->v0,
-              q->u0 + texture_w, q->v1, kIdentity, white, 0);
+              q->u0 + texture_w, q->v1, kIdentity, fill, 0);
   } else {
     emit_quad(out, q->texture, q->x, q->y, width, q->h, q->u0, q->v0, q->u1 + texture_w - width, q->v1, kIdentity,
-              white, 0);
+              fill, 0);
   }
 }
 
@@ -1223,7 +1225,10 @@ void Game::draw(DrawList& out, double alpha) const {
 void Game::draw_demo_label(DrawList& out) const {
   // The two DEMO PLAY sprites alternate on each frame drawn. In footage
   // of the real machine the bright frame is the one where the left life bar is lit.
-  const Color color = drawn_frames_ % 2 == 0 ? Color{1.0f, 1.0f, 0.3f, 1.0f} : Color{0.3f, 0.3f, 0.0f, 0.3f};
+  Color color = drawn_frames_ % 2 == 0 ? Color{1.0f, 1.0f, 0.3f, 1.0f} : Color{0.3f, 0.3f, 0.0f, 0.3f};
+  // Anti screen burn: one color that blends like the two frames together
+  // (0.5 * bright + 0.5 * (0.3 * dark + 0.7 * background)).
+  if (options_.steady_hud) color = {0.8385f, 0.8385f, 0.2308f, 0.65f};
   // 2nd: pieces 0x0e and 0x0f of GAMESCR.SPR.
   draw_sprite(out, 0x0e, 1.0f, 0.0f, color);
   draw_sprite(out, 0x0f, 1.0f, 0.0f, color);

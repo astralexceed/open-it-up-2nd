@@ -45,6 +45,7 @@ NSDictionary<NSString*, NSDictionary<NSString*, NSString*>*>* Texts() {
       @"unlockAll" : @"Unlock hidden songs",
       @"finalAudition" : @"Final Audition (replaces Fighting Spirits)",
       @"autoPlay" : @"AUTO PLAY (every arrow PERFECT)",
+      @"steadyHud" : @"Anti screen burn (no flicker)",
       @"mapControls" : @"Map controls",
       @"calibrateAudio" : @"Calibrate audio",
       @"launch" : @"Launch game",
@@ -89,6 +90,7 @@ NSDictionary<NSString*, NSDictionary<NSString*, NSString*>*>* Texts() {
       @"unlockAll" : @"Desbloquear canciones ocultas",
       @"finalAudition" : @"Final Audition (reemplaza a Fighting Spirits)",
       @"autoPlay" : @"AUTO PLAY (todas las flechas en PERFECT)",
+      @"steadyHud" : @"Anti quemado de pantalla (sin parpadeo)",
       @"mapControls" : @"Mapear controles",
       @"calibrateAudio" : @"Calibrar audio",
       @"launch" : @"Lanzar juego",
@@ -144,6 +146,7 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
   NSButton* _unlock;
   NSButton* _finalAudition;
   NSButton* _autoPlay;
+  NSButton* _steadyHud;
   piu::desktop::Settings _settings;
   piu::desktop::LibraryState _state;
   BOOL _busy;
@@ -289,6 +292,9 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
   _autoPlay = [NSButton checkboxWithTitle:@"" target:self action:@selector(settingChanged:)];
   [_stack addArrangedSubview:_autoPlay];
   [_autoPlay.widthAnchor constraintEqualToConstant:_width].active = YES;
+  _steadyHud = [NSButton checkboxWithTitle:@"" target:self action:@selector(settingChanged:)];
+  [_stack addArrangedSubview:_steadyHud];
+  [_steadyHud.widthAnchor constraintEqualToConstant:_width].active = YES;
   _mapKeys = [self addButtonWithAction:@selector(mapKeys:)];
   _calibrate = [self addButtonWithAction:@selector(calibrate:)];
 
@@ -357,6 +363,8 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
   _finalAudition.state = _settings.final_audition ? NSControlStateValueOn : NSControlStateValueOff;
   _autoPlay.title = [self text:@"autoPlay"];
   _autoPlay.state = _settings.auto_play ? NSControlStateValueOn : NSControlStateValueOff;
+  _steadyHud.title = [self text:@"steadyHud"];
+  _steadyHud.state = _settings.steady_hud ? NSControlStateValueOn : NSControlStateValueOff;
   [self renderOpacity];
   [self renderControls];
   [self renderStatus];
@@ -413,6 +421,7 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
   _settings.unlock_all = _unlock.state == NSControlStateValueOn;
   _settings.final_audition = _finalAudition.state == NSControlStateValueOn;
   _settings.auto_play = _autoPlay.state == NSControlStateValueOn;
+  _settings.steady_hud = _steadyHud.state == NSControlStateValueOn;
   piu::desktop::save_settings(_settings);
 }
 

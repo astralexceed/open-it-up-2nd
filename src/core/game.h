@@ -96,6 +96,10 @@ struct GameOptions {
   // AUTO PLAY (port option, not part of the original game): the machine steps every row on
   // its exact time, always a Perfect. The player's own steps still light the pads.
   bool auto_play = false;
+  // Anti screen burn (port option, not part of the original game): the life bar fill and
+  // DEMO PLAY, drawn by the original on every other frame, stay on screen with the average
+  // of the two frames instead of flickering at 30 Hz, which can mark some screens.
+  bool steady_hud = false;
   // 2nd: the score is only drawn with GAME MODE = NORMAL.
   bool show_score = true;
   // 2nd: each life bar blinks with its own toggle. They are

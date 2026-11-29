@@ -191,6 +191,7 @@ Settings load_settings() {
   if (const Json* unlock = root->find("unlockAll"); unlock != nullptr) settings.unlock_all = unlock->number() != 0.0;
   if (const Json* fa = root->find("finalAudition"); fa != nullptr) settings.final_audition = fa->number() != 0.0;
   if (const Json* autoplay = root->find("autoPlay"); autoplay != nullptr) settings.auto_play = autoplay->number() != 0.0;
+  if (const Json* steady = root->find("steadyHud"); steady != nullptr) settings.steady_hud = steady->number() != 0.0;
   if (const Json* opacity = root->find("sceneOpacity"); opacity != nullptr) {
     settings.scene_opacity = std::clamp(static_cast<int>(opacity->number()), 0, 100);
   }
@@ -212,6 +213,7 @@ bool save_settings(const Settings& settings) {
   if (settings.unlock_all) text << ",\"unlockAll\":1";
   if (settings.final_audition) text << ",\"finalAudition\":1";
   if (settings.auto_play) text << ",\"autoPlay\":1";
+  if (settings.steady_hud) text << ",\"steadyHud\":1";
   if (settings.machine) {
     text << ",\"machine\":[";
     for (std::size_t i = 0; i < settings.machine->size(); ++i) text << (i == 0 ? "" : ",") << (*settings.machine)[i];

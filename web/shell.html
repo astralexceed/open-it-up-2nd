@@ -97,6 +97,7 @@
       <label class="check"><input id="unlock" type="checkbox"> <span data-i18n="unlockAll"></span></label>
       <label class="check"><input id="finalAudition" type="checkbox"> <span data-i18n="finalAudition"></span></label>
       <label class="check"><input id="autoPlay" type="checkbox"> <span data-i18n="autoPlay"></span></label>
+      <label class="check"><input id="steadyHud" type="checkbox"> <span data-i18n="steadyHud"></span></label>
       <button id="mapKeys" type="button" data-i18n="mapControls"></button>
       <button id="calibrate" type="button" data-i18n="calibrateAudio"></button>
     </section>
@@ -146,6 +147,7 @@
   const UNLOCK_KEY = "open-it-up-2nd-unlock-all";
   const FINAL_AUDITION_KEY = "open-it-up-2nd-final-audition";
   const AUTO_PLAY_KEY = "open-it-up-2nd-auto-play";
+  const STEADY_HUD_KEY = "open-it-up-2nd-steady-hud";
   const KEYS_KEY = "open-it-up-2nd-keys";
   const AUDIO_OFFSET_KEY = "open-it-up-2nd-audio-offset";
 
@@ -178,6 +180,7 @@
       unlockAll: "Unlock hidden songs",
       finalAudition: "Final Audition (replaces Fighting Spirits)",
       autoPlay: "AUTO PLAY (every arrow PERFECT)",
+      steadyHud: "Anti screen burn (no flicker)",
       mapControls: "Map controls",
       calibrateAudio: "Calibrate audio",
       launch: "Launch game",
@@ -226,6 +229,7 @@
       unlockAll: "Desbloquear canciones ocultas",
       finalAudition: "Final Audition (reemplaza a Fighting Spirits)",
       autoPlay: "AUTO PLAY (todas las flechas en PERFECT)",
+      steadyHud: "Anti quemado de pantalla (sin parpadeo)",
       mapControls: "Mapear controles",
       calibrateAudio: "Calibrar audio",
       launch: "Lanzar juego",
@@ -915,6 +919,15 @@
     try { autoPlay = localStorage.getItem(AUTO_PLAY_KEY) === "1"; } catch { /* Off it is. */ }
     $("autoPlay").checked = autoPlay;
     Module._piu_set_auto_play(autoPlay ? 1 : 0);
+    restoreSteadyHud();
+  }
+
+  // Anti screen burn (port option): the life bar and DEMO PLAY do not flicker.
+  function restoreSteadyHud() {
+    let on = false;
+    try { on = localStorage.getItem(STEADY_HUD_KEY) === "1"; } catch { /* Off it is. */ }
+    $("steadyHud").checked = on;
+    Module._piu_set_steady_hud(on ? 1 : 0);
   }
 
   function restoreDisplay() {
@@ -980,6 +993,10 @@
     $("finalAudition").addEventListener("change", event => {
       Module._piu_set_final_audition(event.target.checked ? 1 : 0);
       try { localStorage.setItem(FINAL_AUDITION_KEY, event.target.checked ? "1" : "0"); } catch { /* Lasts until the page closes. */ }
+    });
+    $("steadyHud").addEventListener("change", event => {
+      Module._piu_set_steady_hud(event.target.checked ? 1 : 0);
+      try { localStorage.setItem(STEADY_HUD_KEY, event.target.checked ? "1" : "0"); } catch { /* Lasts until the page closes. */ }
     });
     $("autoPlay").addEventListener("change", event => {
       Module._piu_set_auto_play(event.target.checked ? 1 : 0);

@@ -120,6 +120,10 @@ To follow the songs without a dance pad, turn on **AUTO PLAY (every arrow PERFEC
 
 Songs played with AUTO PLAY count like any other: the score and the grade show them, and they can raise the CLEAR CONDITION counters of the [hidden songs](#hidden-songs). It is saved with the other settings, so remember to turn it off when you want to play for real. It is not part of the original game and does not change the demo.
 
+### Anti screen burn
+
+The original draws the life bar and the DEMO PLAY sign on every other frame, so they flicker 30 times a second (on a CRT they looked half bright). Shown for a long time, that flicker can leave marks on some modern screens. Turn on **Anti screen burn (no flicker)** in **Additional settings** and they stay on screen without flickering, at the brightness the flicker gives to the eye. It only changes how they look, not the game, and it is not part of the original game.
+
 ### 3D dancer opacity
 
 If the 3D dancer of the Remix songs and its stage distract you from the arrows, lower **3D dancer opacity** in **Additional settings**. 100% draws them as usual and 0% leaves them black. It only changes how they look, not the game.

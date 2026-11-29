@@ -28,8 +28,10 @@ constexpr COLORREF kInk = RGB(0xec, 0xe9, 0xf7);
 constexpr COLORREF kSoft = RGB(0xa7, 0xa1, 0xc4);
 constexpr COLORREF kOrange = RGB(0xff, 0x6a, 0x1f);  // The orange of the icon.
 constexpr COLORREF kWarn = RGB(0xff, 0x8a, 0x5c);
+// A checkbox's label is a separate STATIC with the checkbox's id plus this.
+constexpr int kCheckLabel = 1000;
 
-enum Control { kChooseChd = 101, kAddSounds, kLaunch, kAspect, kLanguage, kDisplay, kMapKeys, kCalibrate, kOpacity, kUnlock, kFinalAudition, kAutoPlay };
+enum Control { kChooseChd = 101, kAddSounds, kLaunch, kAspect, kLanguage, kDisplay, kMapKeys, kCalibrate, kOpacity, kUnlock, kFinalAudition, kAutoPlay, kSteadyHud };
 
 struct Text {
   const char* key;
@@ -61,6 +63,7 @@ const Text kTexts[] = {
     {"unlockAll", "Unlock hidden songs", "Desbloquear canciones ocultas"},
     {"finalAudition", "Final Audition (replaces Fighting Spirits)", "Final Audition (reemplaza a Fighting Spirits)"},
     {"autoPlay", "AUTO PLAY (every arrow PERFECT)", "AUTO PLAY (todas las flechas en PERFECT)"},
+    {"steadyHud", "Anti screen burn (no flicker)", "Anti quemado de pantalla (sin parpadeo)"},
     {"mapControls", "Map controls", "Mapear controles"},
     {"calibrateAudio", "Calibrate audio", "Calibrar audio"},
     {"launch", "Launch game", "Lanzar juego"},
@@ -98,6 +101,8 @@ struct Item {
   HFONT font;
   // 0 or 1 for a column; -1 across the whole window.
   int column;
+  // The label of a checkbox.
+  HWND label = nullptr;
 };
 
 struct Job {
@@ -131,6 +136,9 @@ class Launcher {
   HWND add_label(const char* key, HFONT font, bool soft = false);
   void add_separator();
   HWND add_combo(const char* label, int id);
+  HWND add_check(int id);
+  void set_check(HWND box, const char* key, bool checked);
+  int text_height(HWND control, HFONT font, int width) const;
   void build();
   void layout();
   void render_texts();
@@ -175,6 +183,7 @@ class Launcher {
   HWND unlock_ = nullptr;
   HWND final_audition_ = nullptr;
   HWND auto_play_ = nullptr;
+  HWND steady_hud_ = nullptr;
   Settings settings_;
   LibraryState state_;
   bool busy_ = false;
@@ -220,6 +229,36 @@ HWND Launcher::add_combo(const char* label, int id) {
   return add(L"COMBOBOX", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, Item::Kind::kCombo, body_, id);
 }
 
+// The checkbox is drawn without text; its label is a STATIC that takes the window's colors and
+// toggles the checkbox when clicked.
+HWND Launcher::add_check(int id) {
+  const HWND box = add(L"BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, Item::Kind::kCheck, body_, id);
+  const HWND label = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_NOTIFY, 0, 0, 10, 10, window_,
+                                     reinterpret_cast<HMENU>(static_cast<INT_PTR>(id + kCheckLabel)), instance_, nullptr);
+  SendMessageW(label, WM_SETFONT, reinterpret_cast<WPARAM>(body_), TRUE);
+  items_.back().label = label;
+  return box;
+}
+
+void Launcher::set_check(HWND box, const char* key, bool checked) {
+  for (const Item& item : items_) {
+    if (item.hwnd == box) SetWindowTextW(item.label, wide(text(key)).c_str());
+  }
+  SendMessageW(box, BM_SETCHECK, checked ? BST_CHECKED : BST_UNCHECKED, 0);
+}
+
+int Launcher::text_height(HWND control, HFONT font, int width) const {
+  wchar_t buffer[512];
+  GetWindowTextW(control, buffer, 512);
+  const HDC dc = GetDC(window_);
+  const HGDIOBJ previous = SelectObject(dc, font);
+  RECT box = {0, 0, width, 0};
+  DrawTextW(dc, buffer, -1, &box, DT_CALCRECT | DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX);
+  SelectObject(dc, previous);
+  ReleaseDC(window_, dc);
+  return box.bottom;
+}
+
 void Launcher::build() {
   add(L"STATIC", SS_OWNERDRAW, Item::Kind::kTitle, title_font_);
   add_separator();
@@ -249,9 +288,10 @@ void Launcher::build() {
   SendMessageW(opacity_, TBM_SETTICFREQ, 10, 0);
   SendMessageW(opacity_, TBM_SETLINESIZE, 0, 5);
   SendMessageW(opacity_, TBM_SETPAGESIZE, 0, 10);
-  unlock_ = add(L"BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, Item::Kind::kCheck, body_, kUnlock);
-  final_audition_ = add(L"BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, Item::Kind::kCheck, body_, kFinalAudition);
-  auto_play_ = add(L"BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, Item::Kind::kCheck, body_, kAutoPlay);
+  unlock_ = add_check(kUnlock);
+  final_audition_ = add_check(kFinalAudition);
+  auto_play_ = add_check(kAutoPlay);
+  steady_hud_ = add_check(kSteadyHud);
   map_keys_ = add(L"BUTTON", BS_PUSHBUTTON | WS_TABSTOP, Item::Kind::kButton, body_, kMapKeys);
   calibrate_ = add(L"BUTTON", BS_PUSHBUTTON | WS_TABSTOP, Item::Kind::kButton, body_, kCalibrate);
   add_separator();
@@ -266,7 +306,6 @@ void Launcher::layout() {
   const int left = scaled(36);
   int top = scaled(32);
   int column_y[2] = {top, top};
-  const HDC dc = GetDC(window_);
   for (const Item& item : items_) {
     if (item.kind == Item::Kind::kProgress && (GetWindowLongW(item.hwnd, GWL_STYLE) & WS_VISIBLE) == 0) continue;
     const bool across = item.column < 0;
@@ -284,29 +323,34 @@ void Launcher::layout() {
         break;
       case Item::Kind::kProgress: height = scaled(12); break;
       case Item::Kind::kSlider: height = scaled(30); break;
-      case Item::Kind::kCheck: height = scaled(24); break;
-      case Item::Kind::kButton: break;
-      case Item::Kind::kLabel: {
-        wchar_t buffer[512];
-        GetWindowTextW(item.hwnd, buffer, 512);
-        const HGDIOBJ previous = SelectObject(dc, item.font);
-        RECT box = {0, 0, width, 0};
-        DrawTextW(dc, buffer, -1, &box, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-        SelectObject(dc, previous);
-        height = box.bottom;
-        break;
+      case Item::Kind::kCheck: {
+        // The box keeps a single-line row; a longer label grows the row downwards.
+        const int box = scaled(24);
+        const int indent = scaled(22);
+        const int label = text_height(item.label, item.font, width - indent);
+        height = std::max(box, label);
+        control_height = box;
+        SetWindowPos(item.label, nullptr, x + indent, y + std::max(0, (box - label) / 2), width - indent, label,
+                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
+        SetWindowPos(item.hwnd, nullptr, x, y, indent, box, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
+        y += height + gap;
+        continue;
       }
+      case Item::Kind::kButton: break;
+      case Item::Kind::kLabel: height = text_height(item.hwnd, item.font, width); break;
     }
-    SetWindowPos(item.hwnd, nullptr, x, y, width, control_height != 0 ? control_height : height, SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(item.hwnd, nullptr, x, y, width, control_height != 0 ? control_height : height,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
     y += height + gap;
     if (across) column_y[0] = column_y[1] = top;
   }
-  ReleaseDC(window_, dc);
 
   const DWORD style = static_cast<DWORD>(GetWindowLongW(window_, GWL_STYLE));
   RECT frame = {0, 0, total_width + left * 2, std::max(column_y[0], column_y[1]) + scaled(24)};
   AdjustWindowRect(&frame, style, FALSE);
   SetWindowPos(window_, nullptr, 0, 0, frame.right - frame.left, frame.bottom - frame.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+  // Texts change length with the language: every control repaints at its new size.
+  RedrawWindow(window_, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
 void Launcher::fill_combo(HWND combo, const char* first, const char* second, int selected) {
@@ -364,12 +408,10 @@ void Launcher::render_texts() {
   fill_combo(language_, "languageEnglish", "languageSpanish", settings_.language == "es" ? 1 : 0);
   fill_combo(display_, "displayWindowed", "displayFullscreen", settings_.fullscreen ? 1 : 0);
   SendMessageW(opacity_, TBM_SETPOS, TRUE, settings_.scene_opacity);
-  SetWindowTextW(unlock_, wide(text("unlockAll")).c_str());
-  SendMessageW(unlock_, BM_SETCHECK, settings_.unlock_all ? BST_CHECKED : BST_UNCHECKED, 0);
-  SetWindowTextW(final_audition_, wide(text("finalAudition")).c_str());
-  SendMessageW(final_audition_, BM_SETCHECK, settings_.final_audition ? BST_CHECKED : BST_UNCHECKED, 0);
-  SetWindowTextW(auto_play_, wide(text("autoPlay")).c_str());
-  SendMessageW(auto_play_, BM_SETCHECK, settings_.auto_play ? BST_CHECKED : BST_UNCHECKED, 0);
+  set_check(unlock_, "unlockAll", settings_.unlock_all);
+  set_check(final_audition_, "finalAudition", settings_.final_audition);
+  set_check(auto_play_, "autoPlay", settings_.auto_play);
+  set_check(steady_hud_, "steadyHud", settings_.steady_hud);
   render_opacity();
   render_controls();
   render_status();
@@ -390,6 +432,7 @@ void Launcher::store_choices() {
   settings_.unlock_all = SendMessageW(unlock_, BM_GETCHECK, 0, 0) == BST_CHECKED;
   settings_.final_audition = SendMessageW(final_audition_, BM_GETCHECK, 0, 0) == BST_CHECKED;
   settings_.auto_play = SendMessageW(auto_play_, BM_GETCHECK, 0, 0) == BST_CHECKED;
+  settings_.steady_hud = SendMessageW(steady_hud_, BM_GETCHECK, 0, 0) == BST_CHECKED;
   save_settings(settings_);
 }
 
@@ -462,7 +505,12 @@ LRESULT Launcher::handle(HWND window, UINT message, WPARAM wparam, LPARAM lparam
       return TRUE;
     case WM_COMMAND: {
       const int id = LOWORD(wparam);
-      if (HIWORD(wparam) == CBN_SELCHANGE) {
+      if (id > kCheckLabel && (HIWORD(wparam) == STN_CLICKED || HIWORD(wparam) == STN_DBLCLK)) {
+        const HWND box = GetDlgItem(window_, id - kCheckLabel);
+        const bool checked = SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        SendMessageW(box, BM_SETCHECK, checked ? BST_UNCHECKED : BST_CHECKED, 0);
+        store_choices();
+      } else if (HIWORD(wparam) == CBN_SELCHANGE) {
         if (id == kLanguage) {
           settings_.language = SendMessageW(language_, CB_GETCURSEL, 0, 0) == 1 ? "es" : "en";
           store_choices();
@@ -471,7 +519,7 @@ LRESULT Launcher::handle(HWND window, UINT message, WPARAM wparam, LPARAM lparam
         } else {
           store_choices();
         }
-      } else if ((id == kUnlock || id == kFinalAudition || id == kAutoPlay) && HIWORD(wparam) == BN_CLICKED) {
+      } else if ((id == kUnlock || id == kFinalAudition || id == kAutoPlay || id == kSteadyHud) && HIWORD(wparam) == BN_CLICKED) {
         store_choices();
       } else if (id == kChooseChd) {
         start_job(false, L"CHD (*.chd)\0*.chd\0");

@@ -109,6 +109,8 @@ PIU_EXPORT void piu_set_unlock_all(int unlock);
 PIU_EXPORT void piu_set_final_audition(int on);
 // 1: AUTO PLAY (port option): the machine steps every row on its time, always a Perfect.
 PIU_EXPORT void piu_set_auto_play(int on);
+// 1: anti screen burn (port option): the life bar and DEMO PLAY do not flicker.
+PIU_EXPORT void piu_set_steady_hud(int on);
 PIU_EXPORT int piu_next_sound();
 PIU_EXPORT int piu_chart_margin(const char* name);
 PIU_EXPORT int piu_chart_track();

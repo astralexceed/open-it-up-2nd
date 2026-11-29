@@ -29,6 +29,8 @@ struct Settings {
   bool final_audition = false;
   // AUTO PLAY (port option): the machine steps every row, all of them Perfect.
   bool auto_play = false;
+  // Anti screen burn (port option): the life bar and DEMO PLAY do not flicker.
+  bool steady_hud = false;
   // The machine's EEPROM (MachineSettings::values): mode, difficulty, stage break, help,
   // demo sound, coins, then the 2nd's STAGE NUMBER, BATTLE STAGE NUMBER, LANGUAGE, DEBUG
   // and the two CLEAR CONDITION counters. Older saves have only the first 6.
