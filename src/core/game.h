@@ -56,6 +56,15 @@ struct BattleBar {
   std::array<std::array<int, 6>, 2> counts{};
 };
 
+// 2nd: rows with steps of the last chart played, counted by 3f5ec. They live in the
+// machine: the next song reads them for its danger grace row before its own chart is
+// counted (3834c), so the grace comes from the song before (the demo's included).
+// Each count leaves out the last row with steps, as 3f5ec does.
+struct ChartCounts {
+  int first_side = 0;  // Rows with steps in the chart's columns 0 to 4.
+  int any = 0;         // Rows with steps anywhere.
+};
+
 struct GameOptions {
   // Speed, Vanish, Mirror and the rest, one word per player.
   std::array<std::uint32_t, 2> option_words{};
@@ -107,6 +116,9 @@ struct GameOptions {
   std::array<int, 2>* life_toggles = nullptr;
   // 2nd: the Battle bar of this credit (reset on stage 1 by the game itself).
   BattleBar* battle_bar = nullptr;
+  // 2nd: the row counts of the chart played before this one (see ChartCounts). Without
+  // it the grace row comes from this chart's own counts.
+  ChartCounts* chart_counts = nullptr;
 };
 
 // Values match the end-of-song states of the original game.

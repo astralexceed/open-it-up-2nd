@@ -88,10 +88,10 @@ ResultsScreen::ResultsScreen(const std::array<ResultPlayer, 2>& players, const A
   }
 }
 
-void ResultsScreen::press_center(int player) {
-  if (phase_ == Phase::kCounting && (player == 0 || player == 1) && players_[static_cast<std::size_t>(player)].active) {
-    skip_ = true;
-  }
+void ResultsScreen::press_center(int player) { set_center_held(player, true); }
+
+void ResultsScreen::set_center_held(int player, bool held) {
+  if (player == 0 || player == 1) center_held_[static_cast<std::size_t>(player)] = held;
 }
 
 void ResultsScreen::step() {
@@ -106,6 +106,10 @@ void ResultsScreen::run_frame() {
     slide_ = std::min(slide_ + 2, kSlideDistance);
   }
   if (phase_ == Phase::kCounting) {
+    // Each frame of the count: a player who is in and holds the center skips it.
+    for (std::size_t p = 0; p < 2; ++p) {
+      if (center_held_[p] && players_[p].active) skip_ = true;
+    }
     bool previous_done = true;
     bool all_done = true;
     for (std::size_t row = 0; row < started_.size(); ++row) {
@@ -148,9 +152,12 @@ void ResultsScreen::run_frame() {
     phase_ = game_over_ ? Phase::kClosing : Phase::kDone;
     phase_frames_ = 0;
   } else if (phase_ == Phase::kClosing) {
-    // The screen dims while the closing clip plays over it.
-    screen_brightness_ = std::max(0.0f, screen_brightness_ - kCloseFadePerFrame);
-    overlay_time_ = std::min(overlay_time_ + 1, kCloseLastOverlayTime);
+    // The screen dims while the closing clip plays over it. 44c84 draws first and then
+    // moves both on, so its first frame is at full brightness and clip time 0xf0.
+    if (phase_frames_ > 1) {
+      screen_brightness_ = std::max(0.0f, screen_brightness_ - kCloseFadePerFrame);
+      overlay_time_ = std::min(overlay_time_ + 1, kCloseLastOverlayTime);
+    }
     if (phase_frames_ > kFinalFrames) {
       overlay_brightness_ = fade_;
       fade_ -= kCloseFadePerFrame;

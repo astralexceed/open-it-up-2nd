@@ -609,8 +609,9 @@ std::string stf_to_json(const Bytes& data, std::string_view source) {
   // 2nd: 0x118-byte header (same as the 1st) and 2048 rows (reads 0x7118 bytes).
   constexpr std::size_t kSize = 28952, kTitle = 252, kRows = 0x118, kRow = 14;
   constexpr int kRowCount = 2048;
-  // Measured on the 1st (23 songs). Not yet measured on the 2nd.
-  constexpr double kAudioOffset = 0.035;
+  // Measured on the 2nd's songs (kAudioDelaySeconds in core/song_data.h, which the
+  // engine applies when it loads a chart).
+  constexpr double kAudioOffset = 0.065;
   if (data.size() != kSize) return {};
   const double bpm = f32_at(&data[kTitle + 4]);
   const std::uint32_t rows_per_beat = u32_at(&data[kTitle + 12]);

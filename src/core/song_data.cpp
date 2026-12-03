@@ -51,12 +51,15 @@ std::optional<Chart> parse_chart(std::string_view json) {
   chart.strt = static_cast<int>(number_field(*root, "strt"));
   chart.cd_track = static_cast<int>(number_field(*root, "cd_track"));
   if (chart.rows_per_beat <= 0) chart.rows_per_beat = 2;
+  const bool from_disc = root->find("strt") != nullptr;
+  if (from_disc) chart.first_row_s = chart.strt / 100.0 + kAudioDelaySeconds;
   if (chart.bpm <= 0.0f) chart.bpm = static_cast<float>(60.0 / (chart.row_seconds * chart.rows_per_beat));
 
   for (const Json& step : steps->items()) {
     ChartRow row;
     row.index = static_cast<int>(number_field(step, "row"));
     row.time = number_field(step, "time_s");
+    if (from_disc && row.index >= 0) row.time = chart.first_row_s + row.index * chart.row_seconds;
     row.mask = {column_mask(step, "pad_left"), column_mask(step, "pad_right")};
     if (row.mask[0] != 0 || row.mask[1] != 0) chart.rows.push_back(row);
     if (const Json* extra = step.find("extra"); extra != nullptr && extra->type() == Json::Type::kString && row.index >= 0) {
