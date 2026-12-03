@@ -134,6 +134,13 @@ The 2nd is stricter than the 1st: a Miss costs more points and more life. You cl
 
 At the end you get a grade: **S, A, B, C, D or F**. An S requires 98% and no Bad or Miss. The announcer only speaks with two players: it says the better of the two grades, and nothing if that grade is an S.
 
+### Quirks of the original
+
+These come from the original game and are kept on purpose:
+
+- **How soon you can enter danger depends on the song before.** The machine works out the row after which your life can run out right after loading the chart, but with the row counts of the chart played before it (the attract demo's too). After a long song, a short one may not let you enter danger at all; after a short one, danger can come early.
+- **The Hidden Remix (Remix 7) feels off even when calibrated.** Its chart uses a single tempo and its grid drifts up to about 25 ms from the music. Being a chart with 4 rows per beat, its timing windows are also half as wide as usual (Perfect is about ±12 ms on NORMAL), so some arrows land Great however well you calibrate. The other charts with 4 rows per beat (the HARD charts of Final Audition, Koul, 아이야 and 꼭, and the Double charts of the last three) have the same narrow windows. It is the same on the arcade.
+
 ## Game modes
 
 | Corner | Mode | Players | Stages |

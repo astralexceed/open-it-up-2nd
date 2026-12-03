@@ -54,6 +54,10 @@ struct Engine {
   std::array<int, 2> life_toggles{};
   // 2nd: the Battle bar lives with the credit, from one stage to the next.
   piu::BattleBar battle_bar;
+  // 2nd: the row counts of the last chart played (the next one's danger grace).
+  piu::ChartCounts chart_counts;
+  // The center panels held right now: DANCE GRADE reads them as they are.
+  std::array<bool, 2> center_held{};
   piu::Texture key_map_atlas;
   std::string key_map_text;
   piu::GlRenderer renderer;
@@ -224,6 +228,7 @@ PIU_EXPORT int piu_begin(int p1_word, int p2_word, int margin, int double_play, 
   options.show_dancer = show_dancer;
   options.life_toggles = &engine->life_toggles;
   options.battle_bar = &engine->battle_bar;
+  options.chart_counts = &engine->chart_counts;
   options.machine_difficulty = engine->settings.difficulty;
   options.stage_break = engine->settings.stage_break;
   options.stage_count = engine->settings.stage_number;
@@ -331,6 +336,7 @@ PIU_EXPORT int piu_show_results(int stage, double now_ms) {
     return 1;
   }
   engine->results.emplace(players, engine->assets, game_over, battle);
+  for (int p = 0; p < 2; ++p) engine->results->set_center_held(p, engine->center_held[static_cast<std::size_t>(p)]);
   engine->clock.start(now_ms, 0.0);
   return 1;
 }
@@ -340,8 +346,9 @@ PIU_EXPORT int piu_results_finished() {
 }
 
 PIU_EXPORT void piu_input(int panel, int down, double time_ms) {
-  if (engine != nullptr && engine->results && down != 0 && (panel == 2 || panel == 7)) {
-    engine->results->press_center(panel / 5);
+  if (engine != nullptr && (panel == 2 || panel == 7)) {
+    engine->center_held[static_cast<std::size_t>(panel / 5)] = down != 0;
+    if (engine->results) engine->results->set_center_held(panel / 5, down != 0);
   }
   if (engine != nullptr && engine->attract && !engine->game && !engine->select && !engine->help && down != 0 &&
       (panel == 2 || panel == 7)) {
@@ -523,6 +530,10 @@ PIU_EXPORT void piu_service_request() { piu::request_service_assets(engine->asse
 PIU_EXPORT void piu_service_open() {
   engine->game.reset();
   engine->results.reset();
+  // Leaving the menu restarts the machine at the Andamiro screen, so a selection or
+  // tutorial left open would otherwise keep being drawn over the attract loop.
+  engine->select.reset();
+  engine->help.reset();
   engine->service.emplace(engine->settings, engine->assets);
 }
 PIU_EXPORT void piu_service_button(int kind, int down) {

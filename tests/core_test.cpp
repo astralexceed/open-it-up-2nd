@@ -81,15 +81,17 @@ std::int64_t tick_for_y(double time, int y) {
   return std::llround((time - (y - 35) / 120.0) * 60.0) * 4;
 }
 
-// 2nd: with row_seconds = 0.25 (120 BPM, 2 rows per beat) a row lasts T = 60 steps and
-// its window opens 30 steps before it: counter c of row r is step 60 r - 31 + c.
+// 2nd: with row_seconds = 0.25 (120 BPM, 2 rows per beat) a row is 60 steps apart. The
+// original rounds toward zero with the single-precision 1/60 and 0.01, so T = 59 and the
+// chart starts at step -239: the window opens 29 steps before the row, and counter c of
+// row r is step 60 r - 29 + c.
 std::int64_t tick_at(double time, int counter) {
-  return std::llround(time / 0.25) * 60 - 31 + counter;
+  return std::llround(time / 0.25) * 60 - 29 + counter;
 }
 // The step after the next row's window opens: an untouched row is a Miss by then.
 std::int64_t tick_after(double time) { return tick_at(time + 0.25, 1) + 1; }
-// EASY windows (the default DIFFICULTY of GameOptions) for T = 60: Perfect 18-42,
-// Great 4-56, Good 3-57; the rest of the window is Bad.
+// EASY windows (the default DIFFICULTY of GameOptions) for T = 59: Perfect 18-40,
+// Great 4-54, Good 3-55; the rest of the window is Bad.
 constexpr int kPerfectAt = 30;
 constexpr int kGreatAt = 10;
 constexpr int kGoodAt = 3;
@@ -166,6 +168,12 @@ void test_chart_parse() {
   check(chart->rows[0].mask[0] == 0b10001, "paneles izquierdos");
   check(chart->rows[1].mask[1] == 0b00010, "paneles derechos");
   check(!piu::parse_chart(R"({"steps":[]})").has_value(), "chart sin tiempo se rechaza");
+  // A library extracted with the old 0.035 s plays with the 2nd's measured delay.
+  const auto old = piu::parse_chart(
+      R"({"strt":100,"first_row_time_s":1.035,"row_seconds":0.25,"steps":[
+      {"row":2,"time_s":1.535,"pad_left":"10001","pad_right":"00000"}]})");
+  check(old.has_value() && std::abs(old->first_row_s - (1.0 + piu::kAudioDelaySeconds)) < 1e-9, "retraso medido de la 2nd");
+  check(old.has_value() && std::abs(old->rows[0].time - (1.5 + piu::kAudioDelaySeconds)) < 1e-9, "filas con el retraso medido");
 }
 
 void test_bga_pose() {
@@ -219,10 +227,11 @@ void test_second_gameplay_rules() {
     check(game.stats(0).last != piu::Judgment::kNone, "el demo pisa con el contador en 2");
   }
   // y = row x spacing - scroll + 35: at the row's own time the arrow is on the receptors.
+  // Row 4 is at step 241: the chart starts at step -239 (see tick_at).
   {
     piu::Game game = make_game(chart_with_rows({{1.0, 1}}));
     std::int64_t tick = 0;
-    run_until(game, tick, 240);
+    run_until(game, tick, 241);
     piu::DrawList list;
     game.draw(list, 0.0);
     bool found = false;
@@ -256,7 +265,7 @@ void test_second_gameplay_rules() {
 }
 
 void test_auto_play() {
-  // AUTO PLAY (port option): each row stepped on its own time (counter 30 of 60), all of
+  // AUTO PLAY (port option): each row stepped on its own time (counter 30 with T = 59), all of
   // them Perfect; the player's own steps judge nothing.
   piu::GameOptions options;
   options.auto_play = true;
@@ -270,6 +279,32 @@ void test_auto_play() {
   run_until(game, tick, tick_after(3.0));
   check(game.stats(0).tally[0] == 3 && game.stats(0).tally[3] == 0 && game.stats(0).tally[4] == 0,
         "AUTO PLAY: todas las filas en Perfect");
+}
+
+void test_row_zero_and_counts() {
+  // 404fc: the step the chart starts opens the judge row's window (row 0), counter 1 on
+  // the row's own time; with T = 59 the judge row moves on 31 steps later.
+  {
+    piu::Game game = make_game(chart_with_rows({{0.0, 1}, {1.0, 1}}));
+    std::int64_t tick = 0;
+    tap(game, tick, 0, 20);
+    check(game.stats(0).last == piu::Judgment::kPerfect, "la fila 0 se puede pisar");
+  }
+  {
+    piu::Game game = make_game(chart_with_rows({{0.0, 1}, {1.0, 1}}));
+    std::int64_t tick = 0;
+    run_until(game, tick, tick_after(0.0));
+    check(game.stats(0).tally[4] == 1, "la fila 0 sin pisar es Miss");
+  }
+  // 3f5ec leaves the last row with steps out of the counts, and they go to the machine
+  // for the next song's grace row.
+  {
+    piu::ChartCounts counts{77, 88};
+    piu::GameOptions options;
+    options.chart_counts = &counts;
+    piu::Game game(chart_with_rows({{1.0, 1}, {2.0, 1}, {3.0, 1}, {4.0, 1}}), piu::Bga{}, piu::Bga{}, arrow_assets(), options);
+    check(counts.first_side == 3 && counts.any == 3, "conteos sin la última fila");
+  }
 }
 
 void test_each_judgment_band() {
@@ -304,7 +339,7 @@ void test_margin_changes_bands() {
   };
   check(play(0, 20) == piu::Judgment::kPerfect, "contador 20 es Perfect en EASY");
   check(play(2, 20) == piu::Judgment::kGreat, "contador 20 es Great en HARD");
-  check(play(1, 21) == piu::Judgment::kPerfect && play(1, 20) == piu::Judgment::kGreat, "NORMAL: Perfect de 21 a 39");
+  check(play(1, 21) == piu::Judgment::kPerfect && play(1, 20) == piu::Judgment::kGreat, "NORMAL: Perfect de 21 a 37");
   check(play(2, 5) == piu::Judgment::kPressMiss, "contador 5 es Bad en HARD");
 }
 
@@ -837,6 +872,14 @@ void test_results_screen() {
   // The letter is one piece drawn in black at 0.4.
   const piu::Vertex& letter = final_screen.vertices().back();
   check(letter.color.r == 0.0f && near(letter.color.a, 0.4, 1e-6), "la letra va en negro al 40 %");
+
+  // 44d94 reads the center as held: one still held when the screen opens skips the count.
+  piu::ResultsScreen held(players, assets);
+  held.set_center_held(0, true);
+  for (int i = 0; i < 4 * (1 + 30 + 2); ++i) held.step();
+  piu::DrawList held_final;
+  held.draw(held_final);
+  check(held_final.vertices().size() == final_screen.vertices().size(), "un centro sostenido salta el conteo");
 }
 
 void test_ending_clip_time() {
@@ -937,12 +980,34 @@ void test_modifiers() {
 
   // Copy sends player one's arrows to player two.
   piu::GameOptions copy;
-  copy.option_words = {piu::option_bits::kCopy, 0};
+  copy.option_words = {piu::option_bits::kCopy, 3u};  // Both players in.
   piu::Game copied(chart_with(2u, 16u), piu::Bga{}, piu::Bga{}, arrow_assets(), copy);
   tick = 0;
   copied.queue_input({at, 5 + 1, true});
   run_until(copied, tick, at + 8);
   check(copied.stats(1).last == piu::Judgment::kPerfect, "J2 copia a J1");
+
+  // The real case: two players with a copy play the _1 chart, which only has player 1's
+  // steps. The original copies them to player 2 before it counts each side's rows
+  // (38534: 3feb4 / 3ff04 with both players in +0x12f), so player 2 plays too.
+  for (const std::uint32_t trick : {piu::option_bits::kCopy, piu::option_bits::kCopyReversed}) {
+    piu::GameOptions couple;
+    couple.option_words = {trick, 3u};
+    piu::Game game(chart_with(1u, 0), piu::Bga{}, piu::Bga{}, arrow_assets(), couple);
+    tick = 0;
+    const int panel = trick == piu::option_bits::kCopy ? 5 + 0 : 5 + 4;
+    game.queue_input({at, panel, true});
+    run_until(game, tick, at + 8);
+    check(game.stats(1).state != piu::LifeState::kAbsent, "con copia y dos jugadores el J2 juega");
+    check(game.stats(1).last == piu::Judgment::kPerfect, "el J2 pisa los pasos copiados del _1");
+  }
+  // A single player with a copy code plays alone.
+  {
+    piu::GameOptions single;
+    single.option_words = {piu::option_bits::kCopy, 1u};
+    piu::Game game(chart_with(1u, 0), piu::Bga{}, piu::Bga{}, arrow_assets(), single);
+    check(game.stats(1).state == piu::LifeState::kAbsent, "con un jugador la copia no hace nada");
+  }
 }
 
 void test_please_wait_and_icons() {
@@ -2010,8 +2075,8 @@ void test_bga_and_chart_json() {
   const std::string chart = piu::extract::stf_to_json(stf, "x.stf");
   check(piu::Json::parse(chart).has_value(), "piu::Json::parse(chart).has_value()");
   check(chart.find("\"cd_track\":7") != std::string::npos, "chart.find(\"\\\"cd_track\\\":7\") != std::string::npos");
-  check(chart.find("\"first_row_time_s\":1.035") != std::string::npos, "chart.find(\"\\\"first_row_time_s\\\":1.035\") != std::string::npos");
-  check(chart.find("\"row\":2,\"time_s\":1.285") != std::string::npos, "chart.find(\"\\\"row\\\":2,\\\"time_s\\\":1.285\") != std::string::npos");
+  check(chart.find("\"first_row_time_s\":1.065") != std::string::npos, "chart.find(\"\\\"first_row_time_s\\\":1.065\") != std::string::npos");
+  check(chart.find("\"row\":2,\"time_s\":1.315") != std::string::npos, "chart.find(\"\\\"row\\\":2,\\\"time_s\\\":1.315\") != std::string::npos");
   check(chart.find("\"pad_left\":\"01000\"") != std::string::npos, "chart.find(\"\\\"pad_left\\\":\\\"01000\\\"\") != std::string::npos");
 }
 
@@ -2462,6 +2527,7 @@ int main() {
   test_bga_pose();
   test_sprite_and_asset_names();
   test_auto_play();
+  test_row_zero_and_counts();
   test_each_judgment_band();
   test_second_gameplay_rules();
   test_margin_changes_bands();

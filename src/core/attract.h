@@ -77,6 +77,8 @@ class AttractLoop {
   int intro_frame_ = 0;
 
   int title_time_ = 0;
+
+  int shown_title_time_ = 0;  // 39ddc draws the clip before it moves it on.
   // 2nd: a byte that flips on every visit picks one of two clips of start.bga,
   // 960 frames apart. It starts at 0, so the first visit shows the second one.
   bool title_half_ = false;

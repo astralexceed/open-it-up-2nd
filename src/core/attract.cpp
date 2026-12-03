@@ -117,6 +117,7 @@ void AttractLoop::enter_title() {
   title_half_ = !title_half_;
   title_offset_ = title_half_ ? kTitleHalf : 0;
   title_time_ = kTitleFirst + title_offset_;
+  shown_title_time_ = title_time_;
   title_fade_ = 1.0f;
   title_brightness_ = 1.0f;
   title_fading_ = false;
@@ -168,6 +169,8 @@ void AttractLoop::run_title() {
   }
   pressed_ = {};
 
+  // 39ddc draws start.bga at the clip time it has, then adds one.
+  shown_title_time_ = title_time_;
   ++title_time_;
   if (title_time_ - title_offset_ > kTitleWrap) title_time_ = kTitleFirst + title_offset_;
 
@@ -219,7 +222,7 @@ void AttractLoop::draw(DrawList& out) const {
     }
     case Phase::kTitle:
       // The BGA, then the credits, then the date.
-      start_.draw(out, static_cast<float>(title_time_), title_brightness_);
+      start_.draw(out, static_cast<float>(shown_title_time_), title_brightness_);
       hud_.draw(out, coins_, CreditHud::Screen::kTitle, joined_[0], joined_[1], false, frame_count_);
       if (font_.valid()) {
         // Mode 1: cell c + 0x380 of a 32 × 32 grid; lowercase sits 1 pixel lower.

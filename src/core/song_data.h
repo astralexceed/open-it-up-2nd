@@ -18,6 +18,11 @@ struct ChartRow {
   std::array<std::uint16_t, 2> mask{};
 };
 
+// Delay of the CD audio behind Strt, measured on the 2nd's 29 songs against the 1st,
+// whose 0.035 s was checked by playing: the 2nd is 30 ms later. The engine applies it
+// to every chart, so libraries extracted with the old value need no new extraction.
+inline constexpr double kAudioDelaySeconds = 0.065;
+
 struct Chart {
   std::string source;  // The chart's file name on the disc.
   double first_row_s = 0.0;

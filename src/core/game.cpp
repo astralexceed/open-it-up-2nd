@@ -206,6 +206,14 @@ Game::Game(Chart chart, const Bga& bga, const Bga& gameview, const Assets& asset
     pixels_per_second_[lane] = kBaseSpacing * speed / chart_.row_seconds;
   }
 
+  // 38534: with both players in (player 2's word carries them, +0x12f in the original), a
+  // copy sends player 1's steps to player 2 before each side's rows are counted. Two
+  // players with a copy play the _1 chart, which only has player 1's steps.
+  const std::uint32_t tricks = options_.option_words[0] | options_.option_words[1];
+  const bool both_in = (options_.option_words[1] & 3u) == 3u;
+  const bool copy_reversed = both_in && (tricks & option_bits::kCopyReversed) != 0;
+  const bool copy = both_in && !copy_reversed && (tricks & option_bits::kCopy) != 0;
+
   rows_.reserve(chart_.rows.size());
   for (ChartRow row : chart_.rows) {
     if (options_.double_play) {
@@ -215,17 +223,42 @@ Game::Game(Chart chart, const Bga& bga, const Bga& gameview, const Assets& asset
     } else if (battle_) {
       // In Battle player 2 plays player 1's steps.
       row.mask[1] = row.mask[0];
+    } else if (copy_reversed) {
+      // 3ff04: column c of player 1 goes to column 4 - c of player 2.
+      std::uint16_t reversed = 0;
+      for (int c = 0; c < 5; ++c) reversed = static_cast<std::uint16_t>(reversed | (((row.mask[0] >> c) & 1u) << (4 - c)));
+      row.mask[1] = reversed;
+    } else if (copy) {
+      // 3feb4: player 2 gets player 1's steps.
+      row.mask[1] = row.mask[0];
     }
     rows_.push_back({row, {}});
     for (std::size_t lane = 0; lane < 2; ++lane) {
-      if (row.mask[lane] != 0) {
-        uses_lane_[lane] = true;
-        ++lane_rows_[lane];
-      }
+      if (row.mask[lane] != 0) uses_lane_[lane] = true;
     }
   }
 
   apply_modifiers();
+
+  // 3f5ec, after the copies and modifiers: rows with steps on each side and anywhere,
+  // from row 0 up to the last row with steps, which is left out.
+  int last_with_steps = -1;
+  for (const Row& row : rows_) {
+    if ((row.chart.mask[0] | row.chart.mask[1]) != 0) last_with_steps = std::max(last_with_steps, row.chart.index);
+  }
+  ChartCounts counts;
+  for (const Row& row : rows_) {
+    if (row.chart.index >= last_with_steps) continue;
+    const std::uint16_t a = row.chart.mask[0], b = row.chart.mask[1];
+    for (std::size_t lane = 0; lane < 2; ++lane) {
+      if (row.chart.mask[lane] != 0) ++lane_rows_[lane];
+    }
+    // The chart's columns 0 to 4: player 1, the left pad in Double, and the steps that
+    // player 2 plays alone.
+    const std::uint16_t first = options_.double_play ? (a & 0x1f) : options_.right_side_only ? b : a;
+    if (first != 0) ++counts.first_side;
+    if ((a | b) != 0) ++counts.any;
+  }
 
   has_arrows_ = true;
   for (const auto& [sheet, file] : kArrowFiles) {
@@ -245,11 +278,14 @@ Game::Game(Chart chart, const Bga& bga, const Bga& gameview, const Assets& asset
   for (std::size_t lane = 0; lane < 2; ++lane) {
     if (!uses_lane_[lane]) stats_[lane].state = LifeState::kAbsent;
   }
-  // 2nd: danger is allowed after this many rows, by DIFFICULTY; REMIX (0x800)
-  // allows it earlier. Rows with a step on any side, as in the 1st.
-  const auto total_rows = static_cast<int>(std::count_if(rows_.begin(), rows_.end(), [](const Row& row) {
-    return row.chart.mask[0] != 0 || row.chart.mask[1] != 0;
-  }));
+  // 2nd: danger is allowed after this many rows, by DIFFICULTY; REMIX (0x800) allows it
+  // earlier. 3834c reads the counts right after loading the chart and before 3f5ec counts
+  // it, so they are the previous chart's: one player uses the columns 0 to 4, two
+  // players and Double every row.
+  const bool single = options_.double_play ? false : !(uses_lane_[0] && uses_lane_[1]);
+  const ChartCounts before = options_.chart_counts != nullptr ? *options_.chart_counts : counts;
+  const int total_rows = single ? before.first_side : before.any;
+  if (options_.chart_counts != nullptr) *options_.chart_counts = counts;
   // 2nd: REMIX is the 0x800 flag of the option word (REMIXDB carries it too).
   const bool remix = options_.flight != nullptr || (options_.option_words[1] & 0x800) != 0;
   switch (options_.machine_difficulty) {
@@ -266,17 +302,18 @@ void Game::setup_clock() {
   c.rows_per_beat = std::max(1, chart_.rows_per_beat);
   c.bpm = chart_.bpm > 0.0f ? chart_.bpm
                             : static_cast<float>(60.0 / (std::max(1e-6, chart_.row_seconds) * c.rows_per_beat));
-  // round((Strt - 100) x 240 x 0.01), with the single-precision 0.01.
-  c.start = static_cast<int>(std::nearbyint(static_cast<double>((chart_.strt - 100) * 240) * static_cast<double>(0.01f)));
+  // (Strt - 100) x 240 x 0.01, with the single-precision 0.01. The original rounds every
+  // one of these results toward zero (102428 sets the x87 to chop before each fistp).
+  c.start = static_cast<int>(std::trunc(static_cast<double>((chart_.strt - 100) * 240) * static_cast<double>(0.01f)));
   // The extractor's measured delay of this engine's audio, kept as whole steps.
   offset_ticks_ = static_cast<int>(std::lround((chart_.first_row_s - chart_.strt / 100.0) * FixedClock::kHz));
   const double beat_ticks = 240.0 / (static_cast<double>(c.bpm) * static_cast<double>(1.0f / 60.0f));
-  c.ticks_per_row = std::max(1, static_cast<int>(std::nearbyint(beat_ticks / c.rows_per_beat)));
+  c.ticks_per_row = std::max(1, static_cast<int>(std::trunc(beat_ticks / c.rows_per_beat)));
   const int half = c.ticks_per_row / 2;
   const auto& percent = kWindowPercent[static_cast<std::size_t>(std::clamp(options_.machine_difficulty, 0, 2))];
   for (std::size_t i = 0; i < 4; ++i) {
-    const int width = static_cast<int>(std::nearbyint(c.ticks_per_row * static_cast<double>(percent[i]) *
-                                                      static_cast<double>(0.005f)));
+    const int width = static_cast<int>(std::trunc(c.ticks_per_row * static_cast<double>(percent[i]) *
+                                                  static_cast<double>(0.005f)));
     c.low[i] = half - width;
     c.high[i] = half + width;
   }
@@ -314,14 +351,20 @@ Game::Row* Game::row_at(int index) {
 }
 
 void Game::update_clock() {
-  // B = round((t - start) x BPM): 14400 units per beat.
+  // B = (t - start) x BPM, rounded toward zero: 14400 units per beat.
   ChartClock& c = clock_;
   c.t = static_cast<int>(tick_) - kLeadInTicks - offset_ticks_;
   const auto units = [&](int ticks) {
-    return static_cast<long long>(std::nearbyint(static_cast<double>(ticks) * static_cast<double>(c.bpm)));
+    return static_cast<long long>(std::trunc(static_cast<double>(ticks) * static_cast<double>(c.bpm)));
   };
   const long long b = units(c.t - c.start);
-  if (c.t >= c.start) c.started = true;
+  if (c.t >= c.start && !c.started) {
+    // 404fc: the first step the chart has started opens the window of the judge row
+    // (29e3f4, cleared with the clock by 3f758 each time a chart loads), so row 0, which
+    // never "changes", can be stepped on, from its own time on.
+    c.started = true;
+    c.open = true;
+  }
   const int beat = static_cast<int>(b / kBeatUnits);
   c.beat_changed = beat != c.beat;
   c.beat = beat;
@@ -400,15 +443,17 @@ void Game::autoplay_lane(int lane) {
 }
 
 void Game::auto_perfect_lane(int lane) {
-  // AUTO PLAY (port): like the demo's autoplay_lane, but on the row's exact time (half a row
-  // into its window, see update_clock) and always a Perfect.
+  // AUTO PLAY (port): like the demo's autoplay_lane, but on the row's own time (counter
+  // T/2 + 1: the window opens when t + T/2 reaches the row, see update_clock) and always
+  // a Perfect.
   const auto l = static_cast<std::size_t>(lane);
   const int row_number = clock_.judge_row;
   Row* row = row_at(row_number);
   const std::uint16_t mask = row != nullptr && row->judged[l] == Judgment::kNone ? row->chart.mask[l] : 0;
   if (!clock_.open) return;
   if (last_judged_[l] != row_number && (row == nullptr || row->judged[l] == Judgment::kNone)) locked_[l] = false;
-  if (mask == 0 || locked_[l] || clock_.counter < std::max(clock_.ticks_per_row / 2, clock_.low[0])) return;
+  const int on_time = std::clamp(clock_.ticks_per_row / 2 + 1, clock_.low[0], clock_.high[0]);
+  if (mask == 0 || locked_[l] || clock_.counter < on_time) return;
   locked_[l] = true;
   last_judged_[l] = row_number;
   row->judged[l] = Judgment::kPerfect;
@@ -416,11 +461,11 @@ void Game::auto_perfect_lane(int lane) {
 }
 
 void Game::apply_modifiers() {
-  // The chart changes in this order: copy, Random, then Mirror.
+  // The chart changes in this order: copy (already applied), Random, then Mirror.
   const auto column = [](std::uint16_t mask, int c) { return (mask >> c) & 1; };
+  // The copies were applied when the rows were read.
   const std::uint32_t p1 = options_.option_words[0];
   const std::uint32_t p2 = options_.option_words[1];
-  const bool both = !options_.double_play && uses_lane_[0] && uses_lane_[1];
   std::mt19937 random(options_.random_seed);
 
   // Each arrow lands on the left half or the right half.
@@ -440,14 +485,6 @@ void Game::apply_modifiers() {
   for (Row& row : rows_) {
     auto m = static_cast<std::uint16_t>(options_.double_play ? row.chart.mask[0]
                                                              : row.chart.mask[0] | (row.chart.mask[1] << 5));
-    const auto left = static_cast<std::uint16_t>(m & 0x1f);
-    if (both && ((p1 | p2) & option_bits::kCopyReversed)) {
-      std::uint16_t reversed = 0;
-      for (int c = 0; c < 5; ++c) reversed = static_cast<std::uint16_t>(reversed | (column(left, c) << (4 - c)));
-      m = static_cast<std::uint16_t>(left | (reversed << 5));
-    } else if (both && ((p1 | p2) & option_bits::kCopy)) {
-      m = static_cast<std::uint16_t>(left | (left << 5));
-    }
     if ((p1 & option_bits::kRandom) && (m & 0x1f)) {
       m = static_cast<std::uint16_t>((m & 0x3e0) | shuffle(m & 0x1f));
     }
@@ -1246,10 +1283,13 @@ char Game::grade(int player) const {
   const auto p = static_cast<std::size_t>(player);
   const auto& t = stats_[p].tally;
   const int judged = t[0] + t[1] + t[2] + t[3] + t[4];
-  float sum = static_cast<float>(t[0]) + static_cast<float>(t[1]) * 0.9f + static_cast<float>(t[3]) * -0.5f +
-              static_cast<float>(t[4]) * -1.0f;
-  if (options_.show_score) sum += static_cast<float>(stats_[1].max_combo) * 0.03f;
-  const float ratio = judged > 0 ? sum / static_cast<float>(judged) : 0.0f;
+  // 38f44 adds on the x87 (Great x 0.9 + Perfect, then Bad and Miss) and only rounds to
+  // a float where it stores: the sum, the sum with the combo, and the ratio.
+  float sum = static_cast<float>(static_cast<double>(t[1]) * static_cast<double>(0.9f) + t[0] + t[3] * -0.5 + t[4] * -1.0);
+  if (options_.show_score) {
+    sum = static_cast<float>(static_cast<double>(stats_[1].max_combo) * static_cast<double>(0.03f) + sum);
+  }
+  const float ratio = judged > 0 ? static_cast<float>(static_cast<double>(sum) / judged) : 0.0f;
   if (ratio >= 0.98f && t[3] == 0 && t[4] == 0) return 'S';
   if (ratio >= 0.9f) return 'A';
   if (ratio >= 0.8f) return 'B';
