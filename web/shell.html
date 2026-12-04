@@ -83,7 +83,10 @@
     <section>
       <h2 data-i18n="additionalSettings"></h2>
       <label class="field"><span data-i18n="aspectRatio"></span>
-        <select id="aspect"><option value="0" data-i18n="aspectOriginal"></option><option value="1" data-i18n="aspectWide"></option></select>
+        <select id="aspect"><option value="0" data-i18n="aspectOriginal"></option><option value="1" data-i18n="aspectWide"></option><option value="2" data-i18n="aspectFill"></option></select>
+      </label>
+      <label class="field"><span data-i18n="crtFilter"></span>
+        <select id="crtFilter"><option value="0" data-i18n="filterNone"></option><option value="1" data-i18n="filterCrt"></option><option value="2" data-i18n="filterCrtBezel"></option></select>
       </label>
       <label class="field"><span data-i18n="menuLanguage"></span>
         <select id="language"><option value="en" data-i18n="languageEnglish"></option><option value="es" data-i18n="languageSpanish"></option></select>
@@ -142,6 +145,7 @@
   const LIBRARY_BYTES = 950e6;  // The audio and textures, uncompressed, with room to spare.
   const FOLDER_KEYS = { png: "png:", spr: "spr:", wav: "wav:", bga: "bga:", model: "scene:" };
   const ASPECT_KEY = "open-it-up-2nd-aspect";
+  const CRT_FILTER_KEY = "open-it-up-2nd-crt-filter";
   const DISPLAY_KEY = "open-it-up-2nd-display";
   const OPACITY_KEY = "open-it-up-2nd-scene-opacity";
   const UNLOCK_KEY = "open-it-up-2nd-unlock-all";
@@ -170,6 +174,11 @@
       aspectRatio: "Aspect ratio",
       aspectOriginal: "Original (4:3)",
       aspectWide: "Widescreen (16:9)",
+      aspectFill: "Adaptive (fills the screen)",
+      crtFilter: "Screen filter",
+      filterNone: "None",
+      filterCrt: "CRT Filter",
+      filterCrtBezel: "CRT Filter (Bezel)",
       menuLanguage: "Menu language",
       languageEnglish: "English",
       languageSpanish: "Spanish",
@@ -219,6 +228,11 @@
       aspectRatio: "Relación de aspecto",
       aspectOriginal: "Original (4:3)",
       aspectWide: "Panorámica (16:9)",
+      aspectFill: "Adaptativo (llena la pantalla)",
+      crtFilter: "Filtro de pantalla",
+      filterNone: "Ninguno",
+      filterCrt: "Filtro CRT",
+      filterCrtBezel: "Filtro CRT (bisel)",
       menuLanguage: "Idioma del menú",
       languageEnglish: "Inglés",
       languageSpanish: "Español",
@@ -803,11 +817,45 @@
     else beginSelect();
   }
 
-  function restoreAspect() {
+  // The frame of the CRT mode (port option), served next to this page. Loaded once, when chosen.
+  let bezelRequested = false;
+  async function loadBezel() {
+    if (bezelRequested) return;
+    bezelRequested = true;
+    try {
+      const response = await fetch("bezel.png");
+      if (!response.ok) return;
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      withBytes(bytes, (p, n) => Module._piu_set_bezel(p, n));
+    } catch { /* Without it, the CRT has black bars. */ }
+  }
+
+  // The aspect ratio (0 Original, 1 Widescreen, 2 Adaptive) and the screen filter (port
+  // option): 0 none, 1 CRT Filter, 2 CRT Filter (Bezel). The bezel is only offered with
+  // widescreen; with the other shapes it is a plain CRT Filter.
+  function applyScreen() {
+    const wide = $("aspect").value === "1";
+    const bezel = $("crtFilter").querySelector('option[value="2"]');
+    bezel.hidden = bezel.disabled = !wide;
+    if (!wide && $("crtFilter").value === "2") $("crtFilter").value = "1";
+    const filter = Number($("crtFilter").value);
+    Module._piu_set_wide(Number($("aspect").value));
+    Module._piu_set_crt_filter(filter);
+    if (filter === 2) loadBezel();
+  }
+
+  function restoreScreen() {
     let wide = "0";
-    try { if (localStorage.getItem(ASPECT_KEY) === "1") wide = "1"; } catch { /* Original it is. */ }
+    let filter = "0";
+    try {
+      const aspect = localStorage.getItem(ASPECT_KEY);
+      if (aspect === "1" || aspect === "2") wide = aspect;
+      const saved = localStorage.getItem(CRT_FILTER_KEY);
+      if (saved === "1" || saved === "2") filter = saved;
+    } catch { /* Original, without a filter, it is. */ }
     $("aspect").value = wide;
-    Module._piu_set_wide(Number(wide));
+    $("crtFilter").value = filter;
+    applyScreen();
   }
 
   function applyKeys(text) {
@@ -825,6 +873,7 @@
     withString(keysText, p => Module._piu_keymap_open(p, language === "es" ? 1 : 0));
     inKeyMap = true;
     Module._piu_set_wide(0);
+    Module._piu_set_crt_filter(0);
     canvas.classList.add("keymap");
     menu.hidden = true;
   }
@@ -836,7 +885,7 @@
     }
     Module._piu_keymap_close();
     inKeyMap = false;
-    Module._piu_set_wide(Number($("aspect").value));
+    applyScreen();
     canvas.classList.remove("keymap");
     menu.hidden = false;
   }
@@ -855,6 +904,7 @@
     calibrationBeating = false;
     audio.loop = true;
     Module._piu_set_wide(0);
+    Module._piu_set_crt_filter(0);
     canvas.classList.add("keymap");
     menu.hidden = true;
     syncCalibrationBeat();
@@ -883,7 +933,7 @@
     audio.loop = false;
     URL.revokeObjectURL(audio.src);
     audio.removeAttribute("src");
-    Module._piu_set_wide(Number($("aspect").value));
+    applyScreen();
     canvas.classList.remove("keymap");
     menu.hidden = false;
   }
@@ -955,7 +1005,7 @@
 
     restoreSettings();
     applySettings();
-    restoreAspect();
+    restoreScreen();
     restoreDisplay();
     restoreOpacity();
     restoreUnlock();
@@ -1008,8 +1058,12 @@
       try { localStorage.setItem(OPACITY_KEY, String(percent)); } catch { /* Lasts until the page closes. */ }
     });
     $("aspect").addEventListener("change", event => {
-      Module._piu_set_wide(Number(event.target.value));
       try { localStorage.setItem(ASPECT_KEY, event.target.value); } catch { /* Lasts until the page closes. */ }
+      applyScreen();
+    });
+    $("crtFilter").addEventListener("change", event => {
+      try { localStorage.setItem(CRT_FILTER_KEY, event.target.value); } catch { /* Lasts until the page closes. */ }
+      applyScreen();
     });
     $("chd").addEventListener("change", event => {
       const [file] = event.target.files;

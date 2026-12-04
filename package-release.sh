@@ -29,7 +29,7 @@ export EMSDK_PYTHON
 
 JOBS=$(sysctl -n hw.ncpu)
 APP="build-mac/Open It UP 2nd.app"
-WEB_FILES="piu.html piu.js piu.wasm piu_extract.js piu_extract.wasm extract_worker.js"
+WEB_FILES="piu.html piu.js piu.wasm piu_extract.js piu_extract.wasm extract_worker.js bezel.png"
 
 rm -rf release
 mkdir release

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -28,6 +29,7 @@
 #include "core/stage_cfg.h"
 #include "core/service_menu.h"
 #include "core/song_data.h"
+#include "core/png.h"
 #include "render/gl_renderer.h"
 
 namespace {
@@ -670,7 +672,19 @@ PIU_EXPORT int piu_select_word(int player) { return static_cast<int>(engine->ses
 PIU_EXPORT int piu_select_cd_offset() { return engine->stage_config->cd_offset; }
 PIU_EXPORT void piu_select_end() { engine->select.reset(); }
 
-PIU_EXPORT void piu_set_wide(int wide) { engine->renderer.set_wide(wide != 0); }
+PIU_EXPORT void piu_set_wide(int aspect) { engine->renderer.set_aspect(aspect); }
+PIU_EXPORT void piu_set_crt_filter(int filter) { engine->renderer.set_crt_filter(filter); }
+
+PIU_EXPORT int piu_set_bezel(const char* png, int size) {
+  if (png == nullptr || size <= 0) return 0;
+  const std::optional<piu::RgbaImage> image =
+      piu::decode_png(reinterpret_cast<const std::uint8_t*>(png), static_cast<std::size_t>(size));
+  if (!image) return 0;
+  const std::optional<piu::BezelHole> hole = piu::find_bezel_hole(*image);
+  if (!hole) return 0;
+  engine->renderer.set_bezel(*image, *hole);
+  return 1;
+}
 PIU_EXPORT void piu_set_unlock_all(int unlock) { engine->unlock_all = unlock != 0; }
 PIU_EXPORT void piu_set_final_audition(int on) { engine->final_audition = on != 0; }
 PIU_EXPORT void piu_set_auto_play(int on) { engine->auto_play = on != 0; }

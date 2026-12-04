@@ -5,6 +5,7 @@
 #include <unordered_map>
 
 #include "core/draw_list.h"
+#include "core/png.h"
 #include "core/scene.h"
 #include "render/gl.h"
 
@@ -16,8 +17,14 @@ class GlRenderer {
   // Creates a texture and leaves it bound, ready for the platform to fill.
   GLuint begin_texture();
   // Scales the logical screen to fit, centered, in a framebuffer of any size.
-  // Stretches the picture to 16:9 instead of the original 4:3.
-  void set_wide(bool wide) { wide_ = wide; }
+  // 0: the original 4:3. 1: stretched to 16:9. 2: stretched to the whole framebuffer,
+  // whatever its shape (port option).
+  void set_aspect(int aspect) { aspect_ = aspect; }
+  // Screen filter (port option). 0: none. 1: CRT. 2: CRT inside the bezel, in 16:9; it
+  // needs widescreen, and with 4:3 it draws as 1.
+  void set_crt_filter(int filter) { crt_filter_ = filter; }
+  // The frame around the CRT, with its see-through window. Without one the CRT has black bars.
+  void set_bezel(const RgbaImage& image, const BezelHole& hole);
   // How visible the 3D backgrounds (in the 2nd, the dancer and its stage) are: 0 is black, 1 is as drawn.
   void set_scene_opacity(float opacity);
   void render(const DrawList& list, int width, int height);
@@ -25,9 +32,26 @@ class GlRenderer {
   void to_screen(float px, float py, int width, int height, float& x, float& y) const;
 
  private:
-  void view_size(int width, int height, int& view_width, int& view_height) const;
+  // A box in the framebuffer, measured from its top left corner.
+  struct Rect {
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+  };
+  // Where the 640x480 picture goes, and where the bezel goes in the CRT mode.
+  Rect screen_rect(int width, int height) const;
+  Rect bezel_rect(int width, int height) const;
+  bool crt_active() const;
+  bool prepare_target(int width, int height);
+  void draw_content(const DrawList& list);
+  void draw_crt(const Rect& screen, int height);
+  void draw_bezel(const Rect& box, int height);
 
-  bool wide_ = false;
+  bool uses_bezel() const;
+
+  int aspect_ = 0;
+  int crt_filter_ = 0;
   float scene_opacity_ = 1.0f;
   GLuint program_ = 0;
   GLuint buffer_ = 0;
@@ -51,6 +75,23 @@ class GlRenderer {
   GLint scene_matrix_ = -1;
   GLint scene_opacity_uniform_ = -1;
   std::unordered_map<const ScenePart*, GLuint> scene_buffers_;
+
+  // CRT mode: the picture is drawn into target_texture_, then onto the screen through the CRT shader.
+  bool framebuffers_ = false;
+  bool target_failed_ = false;
+  GLuint crt_program_ = 0;
+  GLint crt_position_ = -1;
+  GLint crt_size_ = -1;
+  GLuint quad_buffer_ = 0;
+  GLuint target_framebuffer_ = 0;
+  GLuint target_texture_ = 0;
+  GLuint target_depth_ = 0;
+  int target_width_ = 0;
+  int target_height_ = 0;
+
+  GLuint bezel_texture_ = 0;
+  GLuint bezel_buffer_ = 0;
+  BezelHole bezel_hole_;
 };
 
 }  // namespace piu

@@ -15,7 +15,13 @@ namespace piu::desktop {
 // What the launcher chooses and the game uses. It stays on disk between runs.
 struct Settings {
   std::string language = "en";
-  bool wide = false;
+  // 0: Original (4:3). 1: Widescreen (16:9). 2: Adaptive, the whole screen whatever its
+  // shape (port option). Saved as "wide", which older versions read as a yes or no.
+  int aspect = 0;
+  // Screen filter (port option). 0: none. 1: CRT Filter. 2: CRT Filter (Bezel), only with
+  // widescreen; with the other shapes it is a plain CRT Filter.
+  int crt_filter = 0;
+  int effective_crt_filter() const { return crt_filter == 2 && aspect != 1 ? 1 : crt_filter; }
   bool fullscreen = false;
   // The key of each input, as KeyMap saves it. Empty means the default layout.
   std::string keys;
