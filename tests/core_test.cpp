@@ -19,6 +19,7 @@
 #include "core/dancer.h"
 #include "core/game.h"
 #include "core/json.h"
+#include "core/png.h"
 #include "core/attract.h"
 #include "core/results.h"
 #include "core/select_screen.h"
@@ -1993,6 +1994,38 @@ void test_ptx_all_zero_block_is_mid_gray() {
   check(!piu::extract::decode_ptx(data.data(), 8).has_value(), "!piu::extract::decode_ptx(data.data(), 8).has_value()");
 }
 
+void test_png_decoder_and_bezel_window() {
+  // A 40x30 frame, opaque, with a see-through window from (8, 5) to (32, 25) and a soft edge.
+  piu::extract::Bytes pixels(40 * 30 * 4, 0);
+  for (int y = 0; y < 30; ++y) {
+    for (int x = 0; x < 40; ++x) {
+      std::uint8_t* p = &pixels[static_cast<std::size_t>((y * 40 + x) * 4)];
+      p[0] = static_cast<std::uint8_t>(x * 6);
+      p[1] = static_cast<std::uint8_t>(y * 8);
+      p[2] = 77;
+      const bool inside = x >= 8 && x < 32 && y >= 5 && y < 25;
+      const bool edge = inside && (x == 8 || y == 5);
+      p[3] = inside ? (edge ? 120 : 0) : 255;
+    }
+  }
+  const auto png = piu::extract::encode_png(40, 30, 4, pixels);
+  const auto image = piu::decode_png(png.data(), png.size());
+  check(image && image->width == 40 && image->height == 30, "decode_png lee el tamaño");
+  check(image && image->pixels == pixels, "decode_png da los mismos pixeles");
+  const auto hole = image ? piu::find_bezel_hole(*image) : std::nullopt;
+  check(hole && std::fabs(hole->left - 8.0f / 40.0f) < 1e-6f && std::fabs(hole->right - 32.0f / 40.0f) < 1e-6f,
+        "la ventana del bisel va de x 8 a 32");
+  check(hole && std::fabs(hole->top - 5.0f / 30.0f) < 1e-6f && std::fabs(hole->bottom - 25.0f / 30.0f) < 1e-6f,
+        "la ventana del bisel va de y 5 a 25");
+  check(!piu::decode_png(png.data(), png.size() - 20).has_value(), "rechaza un PNG cortado");
+
+  // An opaque middle has no window: the CRT then has black bars.
+  for (std::size_t i = 3; i < pixels.size(); i += 4) pixels[i] = 255;
+  const auto solid = piu::extract::encode_png(40, 30, 4, pixels);
+  const auto solid_image = piu::decode_png(solid.data(), solid.size());
+  check(solid_image && !piu::find_bezel_hole(*solid_image).has_value(), "sin ventana no hay bisel");
+}
+
 void test_png_is_stored_rgb() {
   const piu::extract::Bytes pixels = {1, 2, 3};
   const auto png = piu::extract::encode_png(1, 1, 3, pixels);
@@ -2598,6 +2631,7 @@ int main() {
   test_res_container();
   test_ptx_all_zero_block_is_mid_gray();
   test_png_is_stored_rgb();
+  test_png_decoder_and_bezel_window();
   test_bga_and_chart_json();
   test_res_scoped_assets();
   if (failures == 0) std::printf("OK\n");

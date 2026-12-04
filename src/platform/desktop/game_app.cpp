@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <filesystem>
+#include <fstream>
 #include <optional>
 #include <set>
 #include <string>
@@ -18,6 +20,7 @@
 #include "core/key_map.h"
 #include "extractor/formats.h"
 #include "platform/desktop/audio.h"
+#include "platform/desktop/bezel_data.h"
 #include "platform/desktop/game_app.h"
 #include "platform/desktop/library.h"
 #include "platform/engine_api.h"
@@ -151,6 +154,7 @@ class GameApp {
   void apply_machine_settings();
   void save_machine_settings();
 
+  void load_bezel();
   void provide_assets();
   void provide_texture(const std::string& key);
   void provide_sprite(const std::string& key);
@@ -260,6 +264,24 @@ void GameApp::save_machine_settings() {
   if (settings_.machine && *settings_.machine == values) return;
   settings_.machine = values;
   save_settings(settings_);
+}
+
+// The frame of the CRT mode lives in Data/crt/bezel.png. The game writes the one it carries
+// there the first time; if the player puts another PNG there, that one is used.
+void GameApp::load_bezel() {
+  namespace fs = std::filesystem;
+  const fs::path path = data_folder() / "crt" / "bezel.png";
+  std::error_code error;
+  if (!fs::exists(path, error)) {
+    fs::create_directories(path.parent_path(), error);
+    std::ofstream file(path, std::ios::binary);
+    file.write(reinterpret_cast<const char*>(kBezelPng), static_cast<std::streamsize>(kBezelPngSize));
+  }
+  if (const std::optional<std::string> bytes = read_file(path)) {
+    if (piu_set_bezel(bytes->data(), static_cast<int>(bytes->size())) != 0) return;
+    std::fprintf(stderr, "%s has no see-through window; using the bezel that comes with the game.\n", path.string().c_str());
+  }
+  piu_set_bezel(reinterpret_cast<const char*>(kBezelPng), static_cast<int>(kBezelPngSize));
 }
 
 void GameApp::provide_texture(const std::string& key) {
@@ -828,7 +850,13 @@ GameExit GameApp::run() {
   };
   settings_ = load_settings();
   if (!read_library_state().ready || !library_.open()) return fail("The game has not been extracted yet.");
-  if (!create_window(settings_, settings_.wide ? 1280 : 960, 720)) return fail("The game window could not be opened.");
+  // Adaptive opens the window with the shape of the screen.
+  int window_width = settings_.aspect == 1 ? 1280 : 960;
+  SDL_DisplayMode desktop{};
+  if (settings_.aspect == 2 && SDL_GetDesktopDisplayMode(0, &desktop) == 0 && desktop.h > 0) {
+    window_width = static_cast<int>(720.0 * desktop.w / desktop.h + 0.5);
+  }
+  if (!create_window(settings_, window_width, 720)) return fail("The game window could not be opened.");
   if (piu_engine_start() == 0) return fail("OpenGL could not be started.");
   audio_.open();
   for (int i = 0; i < 256; ++i) {
@@ -837,7 +865,9 @@ GameExit GameApp::run() {
   keys_ = KeyMap::parse(settings_.keys).value_or(KeyMap());
   restore_machine_settings();
   apply_machine_settings();
-  piu_set_wide(settings_.wide ? 1 : 0);
+  piu_set_wide(settings_.aspect);
+  piu_set_crt_filter(settings_.effective_crt_filter());
+  if (settings_.effective_crt_filter() == 2) load_bezel();
   piu_set_scene_opacity(settings_.scene_opacity);
   piu_set_unlock_all(settings_.unlock_all ? 1 : 0);
   piu_set_final_audition(settings_.final_audition ? 1 : 0);

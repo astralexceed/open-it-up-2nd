@@ -100,7 +100,15 @@ PIU_EXPORT int piu_select_play_players();
 PIU_EXPORT int piu_select_word(int player);
 PIU_EXPORT int piu_select_cd_offset();
 PIU_EXPORT void piu_select_end();
-PIU_EXPORT void piu_set_wide(int wide);
+// 0: the original 4:3. 1: Widescreen (16:9), stretched. 2: Adaptive (port option): stretched
+// to the whole window, whatever its shape.
+PIU_EXPORT void piu_set_wide(int aspect);
+// Screen filter (port option). 0: none. 1: CRT Filter, in 4:3 or stretched to 16:9.
+// 2: CRT Filter (Bezel): the game in 4:3 inside the bezel, in 16:9; only with widescreen (1).
+PIU_EXPORT void piu_set_crt_filter(int filter);
+// The frame of the CRT mode, a PNG with a see-through window in the middle. Returns 0 if it
+// cannot be read or has no window; then the CRT has black bars.
+PIU_EXPORT int piu_set_bezel(const char* png, int size);
 // How visible the 3D backgrounds are, from 0 to 100 percent.
 PIU_EXPORT void piu_set_scene_opacity(int percent);
 // 1: the selection treats every condition that hides a song as met (see SelectScreen).

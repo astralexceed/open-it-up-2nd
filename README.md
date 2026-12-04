@@ -75,7 +75,7 @@ Extracted files take about 800 MB. On the web, clearing the site's data means ex
 ## How to play
 
 1. In the launcher, choose the game's CHD (any file name) and, if you have it, `piu10.u9`. You only do this once.
-2. Adjust the aspect ratio, language and display mode (and [AUTO PLAY](#auto-play) if you play without a dance pad), then press **Launch game**. Launching is like turning the machine on: it starts with no credits.
+2. Adjust the aspect ratio, screen filter, language and display mode (and [AUTO PLAY](#auto-play) if you play without a dance pad), then press **Launch game**. Launching is like turning the machine on: it starts with no credits.
 3. Insert coins. By default, 5 coins are 1 credit, and each player pays one credit.
 4. Step on the **center** of your pad on the title screen.
 5. With SHOW HELP on, a short tutorial plays first. Step on the center to skip it.
@@ -113,6 +113,16 @@ To change them, open **Additional settings > Map controls** in the launcher. Cli
 ### Audio calibration
 
 If the music feels out of step with the arrows, open **Additional settings > Calibrate audio** in the launcher. Listen to the beat, press any key on each one 20 times, and press **Save**. The arrows then wait for what you actually hear. It does not change the game's rules or timing windows. Calibrate again if you change speakers or headphones. **Set to 0** turns it off.
+
+### Adaptive aspect ratio
+
+**Adaptive (fills the screen)** in **Aspect ratio** stretches the game to the whole window, or the whole screen in fullscreen, whatever its shape: 16:10 like many Macs, 21:9, or a window you resized. **Original (4:3)** keeps the shape of the arcade monitor and **Widescreen (16:9)** stretches it to 16:9. Adaptive is not part of the original game.
+
+### CRT Filter
+
+**Screen filter** lets you play as if on an arcade monitor. **CRT Filter** works with every aspect ratio. **CRT Filter (Bezel)** is only offered with **Widescreen (16:9)**: the game keeps its 4:3 shape inside a 16:9 bezel. Both have soft scanlines on the game's 480 lines, the fine grid of a tube and a little glow around bright things. The game is still drawn at your screen's resolution, so nothing gets blurry. They only change how it looks, not the game, and they are not part of the original game.
+
+The bezel is `Data/crt/bezel.png`, next to the game; it is written there the first time you use **CRT Filter (Bezel)**. To use another one, replace that file with a PNG of any size whose middle is see-through: the game puts the picture in the see-through window, and the frame's shadow falls on its edges. If the file cannot be read, the game goes back to the one it carries. The web version uses `bezel.png` next to `piu.html`.
 
 ### AUTO PLAY
 

@@ -28,6 +28,7 @@ add_library(piu_core STATIC
   src/core/dancer.cpp
   src/core/game.cpp
   src/core/json.cpp
+  src/core/png.cpp
   src/core/key_map.cpp
   src/core/key_map_screen.cpp
   src/core/results.cpp
@@ -81,6 +82,8 @@ if(EMSCRIPTEN)
     "-sMAXIMUM_MEMORY=2147483648"
     "-sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString")
   configure_file(web/extract_worker.js extract_worker.js COPYONLY)
+  # The bezel of the CRT mode, served next to piu.html.
+  configure_file(assets/crt/bezel.png bezel.png COPYONLY)
 else()
   enable_testing()
   add_executable(core_test tests/core_test.cpp)
@@ -99,7 +102,27 @@ if(PIU_BUILD_DESKTOP)
   FetchContent_MakeAvailable(SDL2)
   find_package(OpenGL REQUIRED)
 
+  # The bezel of the CRT mode travels inside the program. The game writes it to Data/crt/
+  # the first time, and reads it from there, so the player can replace it.
+  set(PIU_BEZEL_PNG "${CMAKE_SOURCE_DIR}/assets/crt/bezel.png")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PIU_BEZEL_PNG}")
+  file(READ "${PIU_BEZEL_PNG}" PIU_BEZEL_HEX HEX)
+  string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," PIU_BEZEL_BYTES "${PIU_BEZEL_HEX}")
+  file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/bezel_data.cpp" @ONLY CONTENT
+"// Generated from assets/crt/bezel.png while building.
+
+#include \"platform/desktop/bezel_data.h\"
+
+namespace piu::desktop {
+
+const unsigned char kBezelPng[] = {@PIU_BEZEL_BYTES@};
+const unsigned long kBezelPngSize = sizeof(kBezelPng);
+
+}  // namespace piu::desktop
+")
+
   set(PIU_DESKTOP_SOURCES
+    "${CMAKE_BINARY_DIR}/bezel_data.cpp"
     src/platform/desktop/audio.cpp
     src/platform/desktop/game_app.cpp
     src/platform/desktop/library.cpp

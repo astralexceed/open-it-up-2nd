@@ -92,6 +92,74 @@ void main() {
 }
 )";
 
+// CRT mode (port option). The picture, already drawn at the size it takes on screen, is
+// redrawn through this shader: soft beams on the 480 lines of the original picture, the fine
+// grid of a shadow mask and a little glow, on flat glass; the bezel rounds the corners.
+// Written for this port.
+const char* const kCrtVertexShader = R"(
+attribute vec2 a_position;
+varying vec2 v_uv;
+void main() {
+  v_uv = a_position * 0.5 + 0.5;
+  gl_Position = vec4(a_position, 0.0, 1.0);
+}
+)";
+
+const char* const kCrtFragmentShader = R"(
+#ifdef GL_ES
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+#endif
+uniform sampler2D u_texture;
+uniform vec2 u_size;
+varying vec2 v_uv;
+
+// Brightness across one line: brighter lines grow wider, like a real beam.
+float beam(float line, float luma) {
+  float d = fract(line) - 0.5;
+  float width = mix(0.32, 0.45, luma);
+  return exp(-0.5 * d * d / (width * width));
+}
+
+void main() {
+  vec2 uv = v_uv;
+  vec3 color = texture2D(u_texture, uv).rgb;
+  vec2 texel = vec2(2.0 / 640.0, 2.0 / 480.0);
+  vec3 glow = (texture2D(u_texture, uv + vec2(texel.x, 0.0)).rgb + texture2D(u_texture, uv - vec2(texel.x, 0.0)).rgb +
+               texture2D(u_texture, uv + vec2(0.0, texel.y)).rgb + texture2D(u_texture, uv - vec2(0.0, texel.y)).rgb) * 0.25;
+  float luma = dot(color, vec3(0.299, 0.587, 0.114));
+
+  // The 480 lines, counted from the top. Four samples across each screen pixel keep the
+  // lines even when a line is not a whole number of pixels tall.
+  float line = (1.0 - uv.y) * 480.0;
+  float spread = 0.25 * 480.0 / u_size.y;
+  float scan = 0.25 * (beam(line - 1.5 * spread, luma) + beam(line - 0.5 * spread, luma) +
+                       beam(line + 0.5 * spread, luma) + beam(line + 1.5 * spread, luma));
+  // Light bleeding around bright things, before the lines so whites still show them.
+  color = min(color + glow * glow * 0.10, 1.0);
+  // Subtle lines; with less than one and a half screen pixels per line they fade out.
+  float lines = 0.42 * clamp((u_size.y / 480.0 - 1.0) * 2.0, 0.0, 1.0);
+  color *= mix(1.0, scan, lines);
+
+  // Shadow mask texture, without color: every third screen column is out of step with the
+  // other two, one row on and one row off, which gives the fine staggered grid of a tube.
+  float column = mod(floor(gl_FragCoord.x), 3.0);
+  float row = mod(floor(gl_FragCoord.y), 2.0);
+  bool shaded = (column > 1.5) == (row < 0.5);
+  float mask = clamp(u_size.x / 640.0 - 0.5, 0.0, 1.0) * 0.10;
+  color *= shaded ? 1.0 - mask : 1.0;
+  // Edges a touch darker than the middle.
+  float edge = 16.0 * uv.x * uv.y * (1.0 - uv.x) * (1.0 - uv.y);
+  color *= mix(0.90, 1.0, pow(edge, 0.25));
+  // Gives back a little of the light the lines take away.
+  color /= mix(1.0, 0.95, lines / 0.42);
+  gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+}
+)";
+
 GLuint compile(GLenum type, const char* source) {
   const GLuint shader = glCreateShader(type);
   glShaderSource(shader, 1, &source, nullptr);
@@ -164,9 +232,40 @@ bool GlRenderer::init() {
   mesh_opacity_ = glGetUniformLocation(mesh_program_, "u_opacity");
   glGenBuffers(1, &mesh_buffer_);
 
+  // The CRT mode is optional: without framebuffers, or if its shader fails, it draws as 4:3.
+  framebuffers_ = gl_framebuffers_available();
+  if (framebuffers_) {
+    crt_program_ = link(kCrtVertexShader, kCrtFragmentShader);
+    crt_position_ = crt_program_ != 0 ? glGetAttribLocation(crt_program_, "a_position") : -1;
+    crt_size_ = crt_program_ != 0 ? glGetUniformLocation(crt_program_, "u_size") : -1;
+    static constexpr float kQuad[12] = {-1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f};
+    glGenBuffers(1, &quad_buffer_);
+    glBindBuffer(GL_ARRAY_BUFFER, quad_buffer_);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kQuad), kQuad, GL_STATIC_DRAW);
+  }
+
   glEnable(GL_BLEND);
   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
   return true;
+}
+
+void GlRenderer::set_bezel(const RgbaImage& image, const BezelHole& hole) {
+  if (bezel_texture_ == 0) glGenTextures(1, &bezel_texture_);
+  glBindTexture(GL_TEXTURE_2D, bezel_texture_);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, image.width, image.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image.pixels.data());
+  bezel_hole_ = hole;
+
+  // The whole bezel over the whole 16:9 box: position x, y, texture u, v and white.
+  const float quad[6][8] = {{0, 0, 0, 0, 1, 1, 1, 1},           {kScreenWidth, 0, 1, 0, 1, 1, 1, 1},
+                            {0, kScreenHeight, 0, 1, 1, 1, 1, 1}, {0, kScreenHeight, 0, 1, 1, 1, 1, 1},
+                            {kScreenWidth, 0, 1, 0, 1, 1, 1, 1},  {kScreenWidth, kScreenHeight, 1, 1, 1, 1, 1, 1}};
+  if (bezel_buffer_ == 0) glGenBuffers(1, &bezel_buffer_);
+  glBindBuffer(GL_ARRAY_BUFFER, bezel_buffer_);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
 }
 
 void GlRenderer::set_scene_opacity(float opacity) { scene_opacity_ = std::clamp(opacity, 0.0f, 1.0f); }
@@ -182,20 +281,74 @@ GLuint GlRenderer::begin_texture() {
   return texture;
 }
 
-// The 640x480 picture is drawn into the largest box of the chosen shape.
-void GlRenderer::view_size(int width, int height, int& view_width, int& view_height) const {
-  const float aspect = wide_ ? 16.0f / 9.0f : static_cast<float>(kScreenWidth) / kScreenHeight;
+bool GlRenderer::crt_active() const { return crt_filter_ != 0 && framebuffers_ && crt_program_ != 0 && !target_failed_; }
+
+bool GlRenderer::uses_bezel() const { return crt_filter_ == 2 && aspect_ == 1 && crt_active() && bezel_texture_ != 0; }
+
+// The 16:9 box the bezel fills, as large as fits, centered.
+GlRenderer::Rect GlRenderer::bezel_rect(int width, int height) const {
+  const float box_width = std::min(static_cast<float>(width), height * 16.0f / 9.0f);
+  Rect box;
+  box.width = static_cast<int>(std::lround(box_width));
+  box.height = static_cast<int>(std::lround(box_width * 9.0f / 16.0f));
+  box.x = (width - box.width) / 2;
+  box.y = (height - box.height) / 2;
+  return box;
+}
+
+// The 640x480 picture is drawn into the largest box of the chosen shape. With the bezel it
+// fills the bezel's window instead.
+GlRenderer::Rect GlRenderer::screen_rect(int width, int height) const {
+  if (uses_bezel()) {
+    const Rect box = bezel_rect(width, height);
+    Rect screen;
+    screen.x = box.x + static_cast<int>(std::lround(bezel_hole_.left * static_cast<float>(box.width)));
+    screen.y = box.y + static_cast<int>(std::lround(bezel_hole_.top * static_cast<float>(box.height)));
+    screen.width = std::max(1, static_cast<int>(std::lround((bezel_hole_.right - bezel_hole_.left) * static_cast<float>(box.width))));
+    screen.height = std::max(1, static_cast<int>(std::lround((bezel_hole_.bottom - bezel_hole_.top) * static_cast<float>(box.height))));
+    return screen;
+  }
+  if (aspect_ == 2) return Rect{0, 0, width, height};
+  const float aspect = aspect_ == 1 ? 16.0f / 9.0f : static_cast<float>(kScreenWidth) / kScreenHeight;
   const float box_width = std::min(static_cast<float>(width), height * aspect);
-  view_width = static_cast<int>(std::lround(box_width));
-  view_height = static_cast<int>(std::lround(box_width / aspect));
+  Rect screen;
+  screen.width = static_cast<int>(std::lround(box_width));
+  screen.height = static_cast<int>(std::lround(box_width / aspect));
+  screen.x = (width - screen.width) / 2;
+  screen.y = (height - screen.height) / 2;
+  return screen;
 }
 
 void GlRenderer::to_screen(float px, float py, int width, int height, float& x, float& y) const {
-  int view_width = 0;
-  int view_height = 0;
-  view_size(width, height, view_width, view_height);
-  x = (px - static_cast<float>((width - view_width) / 2)) / static_cast<float>(view_width) * kScreenWidth;
-  y = (py - static_cast<float>((height - view_height) / 2)) / static_cast<float>(view_height) * kScreenHeight;
+  const Rect screen = screen_rect(width, height);
+  x = (px - static_cast<float>(screen.x)) / static_cast<float>(screen.width) * kScreenWidth;
+  y = (py - static_cast<float>(screen.y)) / static_cast<float>(screen.height) * kScreenHeight;
+}
+
+// The texture the CRT mode draws into, remade when the window changes size.
+bool GlRenderer::prepare_target(int width, int height) {
+  if (target_framebuffer_ != 0 && width == target_width_ && height == target_height_) return true;
+  if (target_framebuffer_ == 0) {
+    glGenFramebuffers(1, &target_framebuffer_);
+    glGenRenderbuffers(1, &target_depth_);
+    target_texture_ = begin_texture();
+  }
+  glBindTexture(GL_TEXTURE_2D, target_texture_);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+  glBindRenderbuffer(GL_RENDERBUFFER, target_depth_);
+  glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
+  glBindFramebuffer(GL_FRAMEBUFFER, target_framebuffer_);
+  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture_, 0);
+  glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target_depth_);
+  const bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  if (!complete) {
+    target_failed_ = true;  // Draws as 4:3 from now on.
+    return false;
+  }
+  target_width_ = width;
+  target_height_ = height;
+  return true;
 }
 
 void GlRenderer::render(const DrawList& list, int width, int height) {
@@ -203,16 +356,25 @@ void GlRenderer::render(const DrawList& list, int width, int height) {
   glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
   glClear(GL_COLOR_BUFFER_BIT);
 
-  const auto& vertices = list.vertices();
-  if (vertices.empty() && list.scene() == nullptr && list.mesh_vertices().empty()) {
+  const Rect screen = screen_rect(width, height);
+  if (crt_active() && prepare_target(screen.width, screen.height)) {
+    glBindFramebuffer(GL_FRAMEBUFFER, target_framebuffer_);
+    glViewport(0, 0, screen.width, screen.height);
+    glClear(GL_COLOR_BUFFER_BIT);
+    draw_content(list);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    draw_crt(screen, height);
+    if (uses_bezel()) draw_bezel(bezel_rect(width, height), height);
     return;
   }
 
-  int view_width = 0;
-  int view_height = 0;
-  view_size(width, height, view_width, view_height);
-  glViewport((width - view_width) / 2, (height - view_height) / 2, view_width, view_height);
+  // OpenGL counts rows from the bottom.
+  glViewport(screen.x, height - screen.y - screen.height, screen.width, screen.height);
+  draw_content(list);
+}
 
+void GlRenderer::draw_content(const DrawList& list) {
+  const auto& vertices = list.vertices();
   if (list.scene() != nullptr) {
     draw_scene(list);
   }
@@ -273,6 +435,36 @@ void GlRenderer::draw_meshes(const DrawList& list) {
   glDisableVertexAttribArray(static_cast<GLuint>(mesh_uv_));
   glDisable(GL_CULL_FACE);
   glDisable(GL_DEPTH_TEST);
+}
+
+void GlRenderer::draw_crt(const Rect& screen, int height) {
+  glViewport(screen.x, height - screen.y - screen.height, screen.width, screen.height);
+  glDisable(GL_BLEND);
+  glUseProgram(crt_program_);
+  glUniform2f(crt_size_, static_cast<float>(screen.width), static_cast<float>(screen.height));
+  glBindBuffer(GL_ARRAY_BUFFER, quad_buffer_);
+  glEnableVertexAttribArray(static_cast<GLuint>(crt_position_));
+  glVertexAttribPointer(static_cast<GLuint>(crt_position_), 2, GL_FLOAT, GL_FALSE, 0, offset_of(0));
+  glBindTexture(GL_TEXTURE_2D, target_texture_);
+  glDrawArrays(GL_TRIANGLES, 0, 6);
+  glDisableVertexAttribArray(static_cast<GLuint>(crt_position_));
+  glEnable(GL_BLEND);
+}
+
+// The bezel goes on top: its soft inner shadow falls on the edges of the picture.
+void GlRenderer::draw_bezel(const Rect& box, int height) {
+  glViewport(box.x, height - box.y - box.height, box.width, box.height);
+  glUseProgram(program_);
+  glBindBuffer(GL_ARRAY_BUFFER, bezel_buffer_);
+  glEnableVertexAttribArray(static_cast<GLuint>(position_));
+  glEnableVertexAttribArray(static_cast<GLuint>(uv_));
+  glEnableVertexAttribArray(static_cast<GLuint>(color_));
+  const auto stride = static_cast<GLsizei>(8 * sizeof(float));
+  glVertexAttribPointer(static_cast<GLuint>(position_), 2, GL_FLOAT, GL_FALSE, stride, offset_of(0));
+  glVertexAttribPointer(static_cast<GLuint>(uv_), 2, GL_FLOAT, GL_FALSE, stride, offset_of(2 * sizeof(float)));
+  glVertexAttribPointer(static_cast<GLuint>(color_), 4, GL_FLOAT, GL_FALSE, stride, offset_of(4 * sizeof(float)));
+  glBindTexture(GL_TEXTURE_2D, bezel_texture_);
+  glDrawArrays(GL_TRIANGLES, 0, 6);
 }
 
 void GlRenderer::draw_scene(const DrawList& list) {

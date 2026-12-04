@@ -182,7 +182,10 @@ Settings load_settings() {
   if (const Json* language = root->find("language"); language != nullptr && language->string() == "es") {
     settings.language = "es";
   }
-  if (const Json* wide = root->find("wide"); wide != nullptr) settings.wide = wide->number() != 0.0;
+  if (const Json* wide = root->find("wide"); wide != nullptr) settings.aspect = std::clamp(static_cast<int>(wide->number()), 0, 2);
+  if (const Json* filter = root->find("crtFilter"); filter != nullptr) {
+    settings.crt_filter = std::clamp(static_cast<int>(filter->number()), 0, 2);
+  }
   if (const Json* fullscreen = root->find("fullscreen"); fullscreen != nullptr) {
     settings.fullscreen = fullscreen->number() != 0.0;
   }
@@ -205,7 +208,7 @@ Settings load_settings() {
 
 bool save_settings(const Settings& settings) {
   std::ostringstream text;
-  text << "{\"language\":" << quoted(settings.language) << ",\"wide\":" << (settings.wide ? 1 : 0)
+  text << "{\"language\":" << quoted(settings.language) << ",\"wide\":" << settings.aspect
        << ",\"fullscreen\":" << (settings.fullscreen ? 1 : 0);
   if (!settings.keys.empty()) text << ",\"keys\":" << quoted(settings.keys);
   if (settings.audio_offset_ms != 0) text << ",\"audioOffset\":" << settings.audio_offset_ms;
@@ -214,6 +217,7 @@ bool save_settings(const Settings& settings) {
   if (settings.final_audition) text << ",\"finalAudition\":1";
   if (settings.auto_play) text << ",\"autoPlay\":1";
   if (settings.steady_hud) text << ",\"steadyHud\":1";
+  if (settings.crt_filter != 0) text << ",\"crtFilter\":" << settings.crt_filter;
   if (settings.machine) {
     text << ",\"machine\":[";
     for (std::size_t i = 0; i < settings.machine->size(); ++i) text << (i == 0 ? "" : ",") << (*settings.machine)[i];

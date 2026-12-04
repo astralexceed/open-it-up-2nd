@@ -31,7 +31,7 @@ constexpr COLORREF kWarn = RGB(0xff, 0x8a, 0x5c);
 // A checkbox's label is a separate STATIC with the checkbox's id plus this.
 constexpr int kCheckLabel = 1000;
 
-enum Control { kChooseChd = 101, kAddSounds, kLaunch, kAspect, kLanguage, kDisplay, kMapKeys, kCalibrate, kOpacity, kUnlock, kFinalAudition, kAutoPlay, kSteadyHud };
+enum Control { kChooseChd = 101, kAddSounds, kLaunch, kAspect, kLanguage, kDisplay, kMapKeys, kCalibrate, kOpacity, kUnlock, kFinalAudition, kAutoPlay, kSteadyHud, kCrtFilter };
 
 struct Text {
   const char* key;
@@ -53,6 +53,11 @@ const Text kTexts[] = {
     {"aspectRatio", "Aspect ratio", "Relación de aspecto"},
     {"aspectOriginal", "Original (4:3)", "Original (4:3)"},
     {"aspectWide", "Widescreen (16:9)", "Panorámica (16:9)"},
+    {"aspectFill", "Adaptive (fills the screen)", "Adaptativo (llena la pantalla)"},
+    {"crtFilter", "Screen filter", "Filtro de pantalla"},
+    {"filterNone", "None", "Ninguno"},
+    {"filterCrt", "CRT Filter", "Filtro CRT"},
+    {"filterCrtBezel", "CRT Filter (Bezel)", "Filtro CRT (bisel)"},
     {"menuLanguage", "Menu language", "Idioma del menú"},
     {"languageEnglish", "English", "Inglés"},
     {"languageSpanish", "Spanish", "Español"},
@@ -146,7 +151,8 @@ class Launcher {
   void render_status();
   void set_status(const std::string& key, const std::string& argument, bool warn);
   void show_library();
-  void fill_combo(HWND combo, const char* first, const char* second, int selected);
+  void fill_combo(HWND combo, const char* first, const char* second, int selected, const char* third = nullptr);
+  void render_filter();
   void render_opacity();
   void store_choices();
   void start_job(bool sounds, const wchar_t* filter);
@@ -176,6 +182,7 @@ class Launcher {
   HWND map_keys_ = nullptr;
   HWND calibrate_ = nullptr;
   HWND aspect_ = nullptr;
+  HWND crt_filter_ = nullptr;
   HWND language_ = nullptr;
   HWND display_ = nullptr;
   HWND opacity_label_ = nullptr;
@@ -280,6 +287,7 @@ void Launcher::build() {
   column_ = 1;
   add_label("additionalSettings", heading_);
   aspect_ = add_combo("aspectRatio", kAspect);
+  crt_filter_ = add_combo("crtFilter", kCrtFilter);
   language_ = add_combo("menuLanguage", kLanguage);
   display_ = add_combo("displayMode", kDisplay);
   opacity_label_ = add_label(nullptr, small_, true);
@@ -353,10 +361,11 @@ void Launcher::layout() {
   RedrawWindow(window_, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
-void Launcher::fill_combo(HWND combo, const char* first, const char* second, int selected) {
+void Launcher::fill_combo(HWND combo, const char* first, const char* second, int selected, const char* third) {
   SendMessageW(combo, CB_RESETCONTENT, 0, 0);
   SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(wide(text(first)).c_str()));
   SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(wide(text(second)).c_str()));
+  if (third != nullptr) SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(wide(text(third)).c_str()));
   SendMessageW(combo, CB_SETCURSEL, static_cast<WPARAM>(selected), 0);
 }
 
@@ -404,7 +413,8 @@ void Launcher::render_controls() {
 
 void Launcher::render_texts() {
   for (const auto& [label, key] : translated_) SetWindowTextW(label, wide(text(key)).c_str());
-  fill_combo(aspect_, "aspectOriginal", "aspectWide", settings_.wide ? 1 : 0);
+  fill_combo(aspect_, "aspectOriginal", "aspectWide", settings_.aspect, "aspectFill");
+  render_filter();
   fill_combo(language_, "languageEnglish", "languageSpanish", settings_.language == "es" ? 1 : 0);
   fill_combo(display_, "displayWindowed", "displayFullscreen", settings_.fullscreen ? 1 : 0);
   SendMessageW(opacity_, TBM_SETPOS, TRUE, settings_.scene_opacity);
@@ -417,6 +427,11 @@ void Launcher::render_texts() {
   render_status();
 }
 
+// The bezel is only offered with widescreen.
+void Launcher::render_filter() {
+  fill_combo(crt_filter_, "filterNone", "filterCrt", settings_.effective_crt_filter(), settings_.aspect == 1 ? "filterCrtBezel" : nullptr);
+}
+
 void Launcher::show_library() {
   state_ = read_library_state();
   if (state_.ready) set_status("ready", state_.source, false);
@@ -426,7 +441,8 @@ void Launcher::show_library() {
 }
 
 void Launcher::store_choices() {
-  settings_.wide = SendMessageW(aspect_, CB_GETCURSEL, 0, 0) == 1;
+  settings_.aspect = std::clamp(static_cast<int>(SendMessageW(aspect_, CB_GETCURSEL, 0, 0)), 0, 2);
+  settings_.crt_filter = std::clamp(static_cast<int>(SendMessageW(crt_filter_, CB_GETCURSEL, 0, 0)), 0, 2);
   settings_.fullscreen = SendMessageW(display_, CB_GETCURSEL, 0, 0) == 1;
   settings_.scene_opacity = static_cast<int>(SendMessageW(opacity_, TBM_GETPOS, 0, 0));
   settings_.unlock_all = SendMessageW(unlock_, BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -516,6 +532,9 @@ LRESULT Launcher::handle(HWND window, UINT message, WPARAM wparam, LPARAM lparam
           store_choices();
           render_texts();
           layout();
+        } else if (id == kAspect) {
+          store_choices();
+          render_filter();
         } else {
           store_choices();
         }
